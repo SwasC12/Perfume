@@ -86,6 +86,23 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Promotion engine (see shared/promotions). Definitions, code → promotion
+    // pointers, one record per order per promotion, and per-customer counts.
+    // The shop Worker reads/writes these with the Admin SDK; the till and the
+    // admin app write them as the admin. Never public.
+    match /promotions/{id} {
+      allow read, write: if isAdmin();
+    }
+    match /promoCodes/{code} {
+      allow read, write: if isAdmin();
+    }
+    match /promoRedemptions/{id} {
+      allow read, write: if isAdmin();
+    }
+    match /promoUsage/{id} {
+      allow read, write: if isAdmin();
+    }
+
     // "Notify me when back in stock" requests — anyone can create; only admin reads/manages.
     match /restockRequests/{id} {
       allow create: if request.resource.data.notified == false

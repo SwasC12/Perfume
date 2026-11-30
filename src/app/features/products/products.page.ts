@@ -8,6 +8,7 @@ import { UiService } from '../../core/ui.service';
 import { ScanService } from '../../core/scan.service';
 import { IconComponent } from '../../icon.component';
 import { SheetComponent } from '../../shared/sheet.component';
+import { cleanTags, tagCatalogue } from '../../shared/tag-input.component';
 import { STARTER_CATALOGUE } from '../../starter-catalogue';
 import { isCustomImage, productImage } from '../../product-image';
 import { Product, fromPrice, sizeOptions } from '../../models';
@@ -28,6 +29,8 @@ interface Row {
   qty: number | null;
   low: boolean;
   waiting: number;
+  /** Lower-case tags, for the tag filter. */
+  tags: string[];
   hay: string;
 }
 
@@ -47,6 +50,8 @@ export class ProductsPage {
 
   readonly search = signal('');
   readonly filter = signal<Filter>('all');
+  /** Tag filter (lower-case), '' = any. */
+  readonly tag = signal('');
   readonly limit = signal(100);
   readonly toolsOpen = signal(false);
   readonly busy = signal<string | null>(null);
@@ -72,7 +77,8 @@ export class ProductsPage {
         qty,
         low: inStock && qty != null && qty <= LOW_STOCK,
         waiting: waitingBy.get(p.id) ?? 0,
-        hay: [p.name, p.inspiredBy, p.barcode, p.category, p.gender].filter(Boolean).join(' ').toLowerCase(),
+        tags: cleanTags(p.tags).map((t) => t.toLowerCase()),
+        hay: [p.name, p.inspiredBy, p.barcode, p.category, p.gender, ...(p.tags || [])].filter(Boolean).join(' ').toLowerCase(),
       };
     });
   });
@@ -91,7 +97,9 @@ export class ProductsPage {
   readonly filtered = computed(() => {
     const q = this.search().trim().toLowerCase();
     const f = this.filter();
+    const tag = this.tag();
     return this.rows().filter((x) => {
+      if (tag && !x.tags.includes(tag)) return false;
       if (f === 'low' && !x.low) return false;
       if (f === 'out' && x.inStock) return false;
       if (f === 'hidden' && x.p.active) return false;
@@ -110,6 +118,9 @@ export class ProductsPage {
   ];
 
   setFilter(f: Filter): void { this.filter.set(f); this.limit.set(100); }
+  /** Tag chips (most used first). */
+  readonly tagChips = computed(() => tagCatalogue(this.shop.products()).slice(0, 30));
+  setTag(t: string): void { const k = t.toLowerCase(); this.tag.set(this.tag() === k ? '' : k); this.limit.set(100); }
   setSearch(q: string): void { this.search.set(q); this.limit.set(100); }
 
   async scanFind(): Promise<void> {

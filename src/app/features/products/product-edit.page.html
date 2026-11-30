@@ -215,8 +215,8 @@
 
     <details class="card more">
       <summary>
-        <span class="more-t"><app-icon name="eye" [size]="17" /> Category &amp; visibility
-          <span class="tiny muted">{{ f.active ? 'Live' : 'Hidden' }}{{ f.featured ? ' · Featured' : '' }}{{ f.category ? ' · ' + f.category : '' }}</span>
+        <span class="more-t"><app-icon name="tag" [size]="17" /> Category, tags &amp; visibility
+          <span class="tiny muted">{{ f.active ? 'Live' : 'Hidden' }}{{ f.featured ? ' · Featured' : '' }}{{ f.category ? ' · ' + f.category : '' }}{{ f.tags.length ? ' · ' + f.tags.length + ' tag' + (f.tags.length === 1 ? '' : 's') : '' }}</span>
         </span>
         <app-icon name="chevron-down" [size]="18" class="chev" />
       </summary>
@@ -227,6 +227,11 @@
           <datalist id="pe-cat-list">
             @for (c of categories(); track c) { <option [value]="c"></option> }
           </datalist>
+        </div>
+        <div class="field">
+          <label for="pe-tags">Tags</label>
+          <kf-tag-input inputId="pe-tags" [tags]="f.tags" (tagsChange)="setTags($event)" [suggestions]="tagSuggestions()" />
+          <span class="hint">Used for POS filters and promotions (e.g. Bestseller, Oud, Gift set).</span>
         </div>
         @if (f.gender && !genders.includes(f.gender)) {
           <div class="field">

@@ -146,7 +146,7 @@ function invoiceBody(o: Order, s: StoreSettings, qr: string): string {
   const rows = (o.items || []).map((i, n) => `
     <tr>
       <td class="n">${n + 1}</td>
-      <td class="d"><strong>${esc(i.name)}</strong>${i.size ? `<span>${esc(i.size)}${i.isGift ? ' · Gift' : ''}</span>` : i.isGift ? '<span>Gift</span>' : ''}</td>
+      <td class="d"><strong>${esc(i.name)}</strong>${i.size ? `<span>${esc(i.size)}${i.isGift ? ' · Free gift' : ''}</span>` : i.isGift ? '<span>Free gift</span>' : ''}${i.discount ? `<span class="kd-save">Promotion saving −${money(i.discount).replace('−', '')}</span>` : ''}</td>
       <td class="q">${esc(i.qty)}</td>
       <td class="m">${i.isGift && !i.price ? 'Free' : money(i.price)}</td>
       <td class="m">${i.isGift && !i.price ? money(0) : money(i.price * i.qty)}</td>
@@ -178,7 +178,7 @@ function invoiceBody(o: Order, s: StoreSettings, qr: string): string {
     </div>
     <table class="kd-totals">
       <tr><th>Subtotal</th><td>${money(subtotal)}</td></tr>
-      ${o.discountAmount ? `<tr><th>Discount${o.discountCode ? ' (' + esc(o.discountCode) + ')' : ''}</th><td>−${money(o.discountAmount).replace('−', '')}</td></tr>` : ''}
+      ${promoRows(o)}
       ${o.channel === 'pos' ? '' : `<tr><th>${o.deliveryMethod === 'collection' ? 'Collection' : 'Delivery'}</th><td>${o.deliveryFee ? money(o.deliveryFee) : 'Free'}</td></tr>`}
       ${s.vatNumber ? `<tr class="vat"><th>Total excl. VAT</th><td>${money(o.total / (1 + VAT_RATE))}</td></tr>
       <tr class="vat"><th>VAT (15%)</th><td>${money(o.total - o.total / (1 + VAT_RATE))}</td></tr>` : ''}
@@ -197,12 +197,26 @@ function invoiceBody(o: Order, s: StoreSettings, qr: string): string {
   </footer>`;
 }
 
+/** Promotion lines for the totals: name + saving (new orders), else the old code + amount. */
+function promoRows(o: Order): string {
+  if (o.promotions?.length) {
+    const gift = (o.items || []).some((i) => i.isGift);
+    return o.promotions.map((p) => {
+      const label = esc(p.name) + (p.code && p.code !== p.name ? ' (' + esc(p.code) + ')' : '');
+      const value = p.amount ? '−' + money(p.amount).replace('−', '') : gift ? 'Free gift' : p.deliveryWaived ? 'Free delivery' : 'Applied';
+      return `<tr class="promo"><th>${label}</th><td>${value}</td></tr>`
+        + (p.deliveryWaived ? `<tr class="promo"><th>Delivery waived</th><td>${money(p.deliveryWaived)}</td></tr>` : '');
+    }).join('');
+  }
+  return o.discountAmount ? `<tr><th>Discount${o.discountCode ? ' (' + esc(o.discountCode) + ')' : ''}</th><td>−${money(o.discountAmount).replace('−', '')}</td></tr>` : '';
+}
+
 function slipBody(o: Order, qr: string): string {
   const units = (o.items || []).reduce((t, i) => t + i.qty, 0);
   const rows = (o.items || []).map((i) => `
     <tr>
       <td class="box"><span></span></td>
-      <td class="d"><strong>${esc(i.name)}</strong>${i.isGift ? '<span>Gift: include free</span>' : ''}</td>
+      <td class="d"><strong>${esc(i.name)}</strong>${i.isGift ? '<span>Free gift: include in the parcel</span>' : ''}</td>
       <td class="s">${esc(i.size || '—')}</td>
       <td class="q">${esc(i.qty)}</td>
     </tr>`).join('');
@@ -269,6 +283,8 @@ export const DOC_CSS = `
 .kfdoc .kd-items tbody tr:nth-child(even) td{background:var(--kd-soft)}
 .kfdoc .kd-items .n{width:34px;color:var(--kd-dim)}
 .kfdoc .kd-items .d span{display:block;color:var(--kd-dim);font-size:11.5px}
+.kfdoc .kd-items .d span.kd-save{color:#1C7F55;font-weight:600}
+.kfdoc .kd-totals .promo td{color:#1C7F55}
 .kfdoc .kd-items .q{width:56px;text-align:center}
 .kfdoc .kd-items .m{width:110px;text-align:right;white-space:nowrap}
 .kfdoc .kd-items .s{width:90px}

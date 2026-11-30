@@ -16,6 +16,7 @@ import { FieldScanService } from './core/field-scan.service';
 import { NAV, NAV_GROUPS, NavItem, titleFor } from './core/nav';
 import { ScannerComponent } from './features/scanner/scanner.component';
 import { PosQueueService } from './features/pos/pos-queue.service';
+import { PromotionsService } from './promotions/promotions.service';
 import { SoundManager } from './sound/sound-manager';
 import { initNotifications } from './notifications';
 import { registerPush } from './push';
@@ -38,6 +39,7 @@ export class AppComponent {
   readonly scan = inject(ScanService);
   private fieldScan = inject(FieldScanService);
   private posQueue = inject(PosQueueService);
+  private promos = inject(PromotionsService);
   private router = inject(Router);
   private location = inject(Location);
   private zone = inject(NgZone);
@@ -72,7 +74,7 @@ export class AppComponent {
     effect(() => {
       const admin = this.isAdmin();
       untracked(() => {
-        if (admin) this.shop.start(); else this.shop.stop();
+        if (admin) { this.shop.start(); this.promos.start(); } else { this.shop.stop(); this.promos.stop(); }
         this.fieldScan.setAllowed(admin);
       });
     });
@@ -149,7 +151,7 @@ export class AppComponent {
     // Long-press shortcuts (kauatracker://scan, //pos, //orders) open that screen.
     const open = (url?: string) => this.zone.run(() => {
       const m = /^kauatracker:\/\/([a-z-]+)/i.exec(url || '');
-      const allowed = ['scan', 'pos', 'orders', 'products', 'dashboard', 'lab'];
+      const allowed = ['scan', 'pos', 'orders', 'products', 'dashboard', 'display'];
       if (m && allowed.includes(m[1].toLowerCase())) void this.router.navigateByUrl('/' + m[1].toLowerCase());
     });
     void CapApp.addListener('appUrlOpen', (e) => open(e.url));

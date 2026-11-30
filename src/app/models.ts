@@ -69,6 +69,8 @@ export interface Product {
   gallery?: string[];
   category?: string;
   gender?: string;
+  /** Free-form labels (e.g. "Oud collection", "Bestseller") for filters and promotions. */
+  tags?: string[];
   inspiredBy?: string;
   /** Printed barcode (EAN/UPC/Code128) for scanning; QR labels use KF-PRODUCT:<id>. */
   barcode?: string;
@@ -114,6 +116,20 @@ export interface OrderItem {
   price: number;
   qty: number;
   isGift?: boolean;
+  /** Promotion saving on this line (rand), when one applied. */
+  discount?: number;
+}
+
+/** A promotion applied to an order (one per sale). */
+export interface OrderPromotion {
+  id: string;
+  name: string;
+  code?: string | null;
+  method: 'coupon' | 'automatic';
+  amount: number;
+  deliveryWaived?: number;
+  /** Recorded while offline and found over its limit when it synced. */
+  overLimit?: boolean;
 }
 
 export interface OrderCustomer {
@@ -215,6 +231,10 @@ export interface Order {
   subtotal?: number;
   discountCode?: string;
   discountAmount?: number;
+  /** Promotion engine record (newer orders). discountCode/discountAmount stay filled for older screens. */
+  promotions?: OrderPromotion[];
+  /** Stable customer identity (uid / email / phone) — see promotions/engine customerKey(). */
+  customerKey?: string | null;
   items: OrderItem[];
   total: number;
   status: OrderStatus;

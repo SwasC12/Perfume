@@ -4,10 +4,9 @@ import { Router } from '@angular/router';
 import { CustomerDisplayService, DisplayLine, DisplayState } from '../../core/customer-display.service';
 import { ShopAdminService } from '../../shop-admin.service';
 import { UiService } from '../../core/ui.service';
-import { placeholderFor } from '../../product-image';
+import { isCustomImage, placeholderFor, productImage } from '../../product-image';
 import { sizeOptions } from '../../models';
-import { LoaderComponent } from '../../shared/loader.component';
-import type { BottleStage } from '../lab/bottle3d';
+
 
 const PAID_MS = 8000;
 const SHOWCASE_MS = 6000;
@@ -23,7 +22,7 @@ const SHOWCASE_MS = 6000;
  */
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, LoaderComponent],
+  imports: [CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="cd" [class.paid]="mode() === 'paid'">
@@ -34,7 +33,14 @@ const SHOWCASE_MS = 6000;
       </header>
 
       <div #stage class="stage">
-        @if (!ready()) { <kf-loader class="ld" label="Warming up…" /> }
+        @for (ph of photos(); track ph.key) {
+          <img class="photo" [class.hop]="hop() === ph.key" [src]="ph.url" alt="" decoding="async" (error)="onImgError($event)" />
+        }
+        @if (celebrating()) {
+          <div class="confetti" aria-hidden="true">
+            @for (c of confetti; track $index) { <i [style.left.%]="c.x" [style.background]="c.color" [style.animation-delay.ms]="c.delay" [style.animation-duration.ms]="c.dur"></i> }
+          </div>
+        }
       </div>
 
       <section class="info">
@@ -42,6 +48,7 @@ const SHOWCASE_MS = 6000;
           @case ('paid') {
             <h1 class="big">Thank you!</h1>
             <p class="sub">Paid {{ state()?.total | currency:'ZAR':'symbol-narrow':'1.2-2' }}{{ state()?.method === 'cash' && state()?.change ? ' · change ' + (state()!.change | currency:'ZAR':'symbol-narrow':'1.2-2') : '' }}</p>
+            @if ((state()?.discount ?? 0) > 0) { <p class="saved">You saved {{ state()!.discount | currency:'ZAR':'symbol-narrow':'1.0-2' }}{{ state()?.promoName ? ' · ' + state()!.promoName : '' }}</p> }
             <p class="hint">Enjoy your fragrance ✨</p>
           }
           @case ('cart') {
@@ -51,11 +58,17 @@ const SHOWCASE_MS = 6000;
               <p class="price">{{ f.price | currency:'ZAR':'symbol-narrow':'1.0-2' }}@if (f.qty > 1) { <span> × {{ f.qty }}</span> }</p>
             }
             <div class="cart">
-              @for (l of state()?.lines ?? []; track l.productId + (l.size || '')) {
-                <div class="row"><span class="nm">{{ l.qty }} × {{ short(l.name) }}</span><span>{{ l.price * l.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+              @for (l of state()?.lines ?? []; track l.productId + (l.size || '') + (l.gift ? '|gift' : '')) {
+                @if (l.gift) {
+                  <div class="row gift"><span class="nm">🎁 {{ l.qty }} × {{ short(l.name) }}</span><span>FREE</span></div>
+                } @else {
+                  <div class="row"><span class="nm">{{ l.qty }} × {{ short(l.name) }}</span><span>{{ l.price * l.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+                }
               }
               @if ((state()?.discount ?? 0) > 0) {
-                <div class="row disc"><span>Discount</span><span>−{{ state()!.discount | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+                <div class="row disc"><span class="nm">{{ state()?.promoName || 'Discount' }}</span><span>−{{ state()!.discount | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+              } @else if (state()?.promoName) {
+                <div class="row disc"><span class="nm">{{ state()?.promoName }}</span><span>✓</span></div>
               }
               <div class="row total"><span>Total</span><span>{{ state()?.total | currency:'ZAR':'symbol-narrow':'1.2-2' }}</span></div>
             </div>
@@ -86,7 +99,20 @@ const SHOWCASE_MS = 6000;
     .brand { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 13px; color: #c9d6e6; }
     .logo { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: #e0a93b; color: #0b1f3a; font-weight: 800; letter-spacing: 0; }
     .stage { position: relative; min-height: 0; }
-    .stage ::ng-deep canvas { width: 100% !important; height: 100% !important; display: block; }
+    .stage { display: grid; place-items: center; overflow: hidden; }
+    .photo {
+      grid-area: 1 / 1; max-width: min(78%, 520px); max-height: 92%; object-fit: contain;
+      border-radius: 24px; background: #fff; padding: 12px;
+      box-shadow: 0 30px 60px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08);
+      animation: photoIn .6s cubic-bezier(.2,.8,.2,1) both, float 5s ease-in-out .6s infinite;
+    }
+    .photo.hop { animation: hop .45s cubic-bezier(.3,1.6,.5,1), float 5s ease-in-out .45s infinite; }
+    @keyframes photoIn { from { transform: translateY(40px) scale(.92); opacity: 0; } }
+    @keyframes float { 50% { transform: translateY(-8px); } }
+    @keyframes hop { 40% { transform: translateY(-26px) scale(1.04); } }
+    .confetti { position: absolute; inset: 0; pointer-events: none; }
+    .confetti i { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
     .ld { position: absolute; inset: 0; color: #fff; }
     .info { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 30%; justify-content: flex-start; }
     .eyebrow { color: #e0a93b; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 13px; min-height: 1em; }
@@ -99,7 +125,8 @@ const SHOWCASE_MS = 6000;
     .cart { width: min(520px, 100%); margin-top: 10px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 16px; padding: 10px 14px; font-size: 15px; }
     .row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-variant-numeric: tabular-nums; }
     .row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .row.disc { color: #8fe0b8; }
+    .row.disc, .row.gift { color: #8fe0b8; }
+    .saved { color: #8fe0b8; font-weight: 700; font-size: clamp(15px, 3.5vw, 20px); }
     .row.total { border-top: 1px solid rgba(255,255,255,.15); margin-top: 6px; padding-top: 8px; font-size: 20px; font-weight: 800; }
     @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
     /* Landscape tablets: bottle left, details right. */
@@ -119,7 +146,17 @@ export class DisplayPage implements AfterViewInit, OnDestroy {
   @ViewChild('stage', { static: true }) stageRef!: ElementRef<HTMLDivElement>;
 
   readonly state = signal<DisplayState | null>(null);
-  readonly ready = signal(false);
+  /** The photo on show (one at a time; a new key replays the entrance). */
+  readonly photos = signal<{ key: string; url: string }[]>([]);
+  readonly hop = signal<string | null>(null);
+  readonly celebrating = signal(false);
+  readonly confetti = Array.from({ length: 60 }, (_, i) => ({
+    x: Math.random() * 100,
+    color: ['#e0a93b', '#ffffff', '#c99762', '#2878c7', '#f1eee6'][i % 5],
+    delay: Math.random() * 600,
+    dur: 2200 + Math.random() * 1800,
+  }));
+  private celebrateTimer: ReturnType<typeof setTimeout> | undefined;
   readonly show = signal<{ name: string; price: number } | null>(null);
   private readonly now = signal(Date.now());
   readonly mode = computed<'idle' | 'cart' | 'paid'>(() => {
@@ -130,7 +167,6 @@ export class DisplayPage implements AfterViewInit, OnDestroy {
   });
   readonly focus = computed<DisplayLine | null>(() => this.state()?.focus ?? this.state()?.lines?.at(-1) ?? null);
 
-  private stage: BottleStage | null = null;
   private unwatch: (() => void) | null = null;
   private tick: ReturnType<typeof setInterval> | undefined;
   private showcaseIdx = 0;
@@ -144,9 +180,6 @@ export class DisplayPage implements AfterViewInit, OnDestroy {
     void this.keepAwake();
     document.addEventListener('visibilitychange', this.onVisible);
     this.unregisterBack = this.ui.pushOverlay(() => this.leave());
-    const { BottleStage } = await import('../lab/bottle3d');
-    this.zone.runOutsideAngular(() => { this.stage = new BottleStage(this.stageRef.nativeElement); });
-    this.ready.set(true);
     this.unwatch = this.display.watch((s) => this.zone.run(() => { this.state.set(s); this.react(); }));
     // Drives the "paid" timeout and the idle showcase.
     this.tick = setInterval(() => this.zone.run(() => { this.now.set(Date.now()); this.react(); }), 1000);
@@ -154,21 +187,31 @@ export class DisplayPage implements AfterViewInit, OnDestroy {
   }
 
 
-  /** Decide what the 3D stage should show for the current state. */
+  private showPhoto(url: string): void {
+    this.photos.set([{ key: url + '#' + Date.now(), url }]);
+  }
+
+  onImgError(ev: Event): void { (ev.target as HTMLImageElement).style.visibility = 'hidden'; }
+
+  /** Decide what to show for the current state. */
   private react(): void {
-    if (!this.stage) return;
     const mode = this.mode();
     if (mode === 'paid') {
-      if (this.lastMode !== 'paid') this.stage.celebrate();
+      if (this.lastMode !== 'paid') {
+        this.celebrating.set(true);
+        clearTimeout(this.celebrateTimer);
+        this.celebrateTimer = setTimeout(() => this.celebrating.set(false), 4500);
+      }
     } else if (mode === 'cart') {
       const f = this.focus();
       if (f) {
         const key = f.productId + '|' + (f.size || '');
         if (key !== this.shownKey) {
-          this.stage.show({ art: placeholderFor(f.gender, '100ml'), name: f.name });
+          this.showPhoto(f.label || placeholderFor(f.gender, '100ml'));
           this.shownKey = key;
         } else if (this.lastMode === 'cart' && this.lastQty < f.qty) {
-          this.stage.bounce();
+          const cur = this.photos()[0];
+          if (cur) { this.hop.set(null); setTimeout(() => this.hop.set(cur.key), 0); }
         }
         this.lastQty = f.qty;
       }
@@ -184,10 +227,11 @@ export class DisplayPage implements AfterViewInit, OnDestroy {
   private nextShowcase(): void {
     const list = this.shop.products().filter((p) => p.active !== false && sizeOptions(p).some((o) => o.size.inStock !== false && (o.size.stockQty == null || Number(o.size.stockQty) > 0)));
     this.lastShowcase = Date.now();
-    if (!list.length || !this.stage) { this.show.set(null); return; }
+    if (!list.length) { this.show.set(null); return; }
     const p = list[this.showcaseIdx++ % list.length];
     const from = Math.min(...sizeOptions(p).map((o) => Number(o.size.salePrice) > 0 && Number(o.size.salePrice) < Number(o.size.price) ? Number(o.size.salePrice) : Number(o.size.price)));
-    this.stage.show({ art: placeholderFor(p.gender, '100ml'), name: p.name });
+    const own100 = p.sizes?.size100?.imageUrl;
+    this.showPhoto(isCustomImage(own100) ? own100! : productImage(p));
     this.shownKey = '';
     this.show.set({ name: p.name, price: Number.isFinite(from) ? from : 0 });
   }
@@ -213,7 +257,7 @@ export class DisplayPage implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.unwatch?.();
     clearInterval(this.tick);
-    this.stage?.dispose();
+    clearTimeout(this.celebrateTimer);
     this.unregisterBack?.();
     document.removeEventListener('visibilitychange', this.onVisible);
     try { this.wakeLock?.release(); } catch { /* ignore */ }

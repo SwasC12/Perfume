@@ -16,14 +16,13 @@ export const NAV: NavItem[] = [
   { path: 'products', label: 'Products', icon: 'package', group: 'shop', admin: true },
   { path: 'customers', label: 'Customers', icon: 'users', group: 'shop', admin: true },
 
-  { path: 'discounts', label: 'Discounts', icon: 'percent', group: 'manage', admin: true },
+  { path: 'promotions', label: 'Promotions', icon: 'percent', group: 'manage', admin: true },
   { path: 'referrals', label: 'Referrals', icon: 'star', group: 'manage', admin: true },
   { path: 'reviews', label: 'Reviews', icon: 'edit', group: 'manage', admin: true },
   { path: 'budget', label: 'Budget', icon: 'chart', group: 'manage', admin: true },
   { path: 'storefront', label: 'Storefront', icon: 'store', group: 'manage', admin: true },
   { path: 'images', label: 'Images', icon: 'image', group: 'manage', admin: true },
   { path: 'settings', label: 'Settings', icon: 'settings', group: 'manage', admin: true },
-  { path: 'lab', label: '3D Lab', icon: 'box', group: 'manage', admin: true },
 
   { path: 'oils', label: 'My oils', icon: 'droplet', group: 'personal', admin: false },
   { path: 'wishlist', label: 'Wishlist', icon: 'star', group: 'personal', admin: false },
@@ -42,6 +41,11 @@ export function titleFor(url: string): string {
   if (!seg.length) return 'Kaua Tracker';
   if (seg[0] === 'orders' && seg[1]) return 'Order';
   if (seg[0] === 'products' && seg[1]) return seg[1] === 'new' ? 'New product' : 'Edit product';
+  if (seg[0] === 'promotions' && seg[1]) {
+    if (seg[1] === 'new') return 'New promotion';
+    if (seg[1] === 'classic') return 'Classic codes';
+    return seg[2] === 'redemptions' ? 'Redemptions' : 'Edit promotion';
+  }
   if (seg[0] === 'login') return 'Sign in';
   if (seg[0] === 'sync') return 'Sync';
   return NAV.find((n) => n.path === seg[0])?.label ?? 'Kaua Tracker';

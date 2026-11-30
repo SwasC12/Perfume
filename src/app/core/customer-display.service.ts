@@ -11,6 +11,10 @@ export interface DisplayLine {
   gender?: string;
   /** 100ml photo (or the product photo) for the 3D bottle's label. */
   label?: string;
+  /** Free gift from the promotion (price 0). */
+  gift?: boolean;
+  /** Promotion saving on this line (rand). */
+  saving?: number;
 }
 
 export interface DisplayState {
@@ -20,6 +24,8 @@ export interface DisplayState {
   focus?: DisplayLine | null;
   subtotal: number;
   discount: number;
+  /** The promotion applied to the sale (one per sale), e.g. "Buy 2 get 1 free". */
+  promoName?: string | null;
   total: number;
   method?: string;
   change?: number;

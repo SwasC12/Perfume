@@ -1,0 +1,171 @@
+<div class="page">
+  <header class="page-head compact">
+    <div>
+      <h1 class="page-title">Promotions</h1>
+      <p class="page-sub">{{ liveCount() }} live now · {{ rows().length }} in total · one discount per sale</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn" routerLink="/promotions/classic"><app-icon name="tag" [size]="16" /> Classic codes</a>
+      <a class="btn btn-primary" routerLink="/promotions/new"><app-icon name="plus" [size]="16" /> New promotion</a>
+    </div>
+  </header>
+
+  <!-- Real numbers only: paid orders in the last 30 days that used a promotion or code. -->
+  <section class="card summary">
+    @if (summary().orders) {
+      <div class="sum-item"><span class="stat-label">Orders with a promotion</span><span class="sum-val">{{ summary().orders }}</span><span class="tiny muted">{{ summary().share * 100 | number:'1.0-0' }}% of paid orders</span></div>
+      <div class="sum-item"><span class="stat-label">Discount given</span><span class="sum-val">{{ summary().discount | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span></div>
+      <div class="sum-item"><span class="stat-label">Sales on those orders</span><span class="sum-val">{{ summary().sales | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span></div>
+      @if (summary().top; as t) {
+        <div class="sum-item"><span class="stat-label">Most used</span><span class="sum-val ellipsis">{{ t.name }}</span><span class="tiny muted">{{ t.orders }} order{{ t.orders === 1 ? '' : 's' }}</span></div>
+      }
+      <p class="tiny muted sum-note">Last 30 days · paid orders where a promotion or code was applied.</p>
+    } @else {
+      <p class="small muted sum-empty"><app-icon name="chart" [size]="16" /> No paid orders used a promotion in the last 30 days.</p>
+    }
+  </section>
+
+  @if (!promos.loaded() && !rows().length) {
+    <kf-loader label="Loading promotions…" />
+  } @else if (!rows().length) {
+    <div class="empty">
+      <div class="empty-icon"><app-icon name="percent" [size]="24" /></div>
+      <h3>No promotions yet</h3>
+      <p>Create an automatic offer or a coupon code for the shop, the till, or both.</p>
+      <a class="btn btn-primary" routerLink="/promotions/new"><app-icon name="plus" [size]="16" /> New promotion</a>
+    </div>
+  } @else {
+    <div class="toolbar">
+      <div class="search"><app-icon name="search" [size]="16" /><input type="search" placeholder="Search name or code…" aria-label="Search promotions" [ngModel]="query()" (ngModelChange)="query.set($event)" /></div>
+      <button class="btn" [class.btn-soft]="activeFilters()" (click)="filtersOpen.set(!filtersOpen())" [attr.aria-expanded]="filtersOpen()">
+        <app-icon name="filter" [size]="16" /> Filters@if (activeFilters()) { ({{ activeFilters() }}) }
+      </button>
+    </div>
+    @if (filtersOpen()) {
+      <div class="filters">
+        <div class="field">
+          <label for="f-type">Type</label>
+          <select id="f-type" [ngModel]="type()" (ngModelChange)="type.set($event)">
+            <option value="">Any type</option>
+            @for (t of types; track t.id) { <option [value]="t.id">{{ t.title }}</option> }
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-ch">Channel</label>
+          <select id="f-ch" [ngModel]="channel()" (ngModelChange)="channel.set($event)">
+            <option value="">Online &amp; till</option>
+            <option value="online">Works online</option>
+            <option value="pos">Works at the till</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-m">How it applies</label>
+          <select id="f-m" [ngModel]="method()" (ngModelChange)="method.set($event)">
+            <option value="">Any</option>
+            <option value="automatic">Automatic</option>
+            <option value="coupon">Coupon code</option>
+            <option value="classic">Classic codes</option>
+          </select>
+        </div>
+        @if (activeFilters()) { <button class="btn btn-ghost btn-sm" (click)="type.set(''); channel.set(''); method.set('')">Clear</button> }
+      </div>
+    }
+
+    <div class="chips">
+      <button class="chip" [class.on]="status() === 'all'" (click)="status.set('all')">All <span class="n">{{ baseCount() }}</span></button>
+      @for (c of statusChips(); track c.s) {
+        <button class="chip" [class.on]="status() === c.s" (click)="status.set(c.s)">{{ statusLabel[c.s] }} <span class="n">{{ c.n }}</span></button>
+      }
+    </div>
+
+    <!-- Phone: compact rows + action sheet -->
+    <div class="list only-phone">
+      @for (r of visible(); track r.p.id) {
+        <button class="list-item" (click)="acting.set(r)">
+          <span class="avatar"><app-icon [name]="r.icon" [size]="18" /></span>
+          <div class="li-main">
+            <span class="li-title">
+              <span class="ellipsis">{{ r.legacy ? r.p.code : r.p.name }}</span>
+              <span [class]="'pill ' + statusClass(r.status)">{{ statusLabel[r.status] }}</span>
+            </span>
+            <span class="li-sub ellipsis">{{ r.reward }}</span>
+            <span class="li-sub ellipsis tiny">
+              @if (r.legacy) { <span class="badge-classic">Classic code</span> } @else if (r.p.method === 'coupon') { <span class="mono">{{ r.p.code }}</span> } @else { Automatic }
+              · {{ r.channel }} · {{ r.applies }}
+            </span>
+          </div>
+          <div class="li-end">
+            <span class="num">{{ r.used }}{{ r.limit != null ? ' / ' + r.limit : '' }}</span>
+            <span class="tiny muted">used</span>
+          </div>
+        </button>
+      } @empty {
+        <div class="list-empty">Nothing matches. <button class="btn btn-ghost btn-sm" (click)="clearFilters()">Clear filters</button></div>
+      }
+    </div>
+
+    <!-- Tablet / laptop: table -->
+    <div class="table-wrap hide-phone">
+      <table class="table">
+        <thead>
+          <tr><th>Name / code</th><th>Type &amp; reward</th><th>Applies to</th><th>Channel</th><th class="right">Used</th><th>Dates</th><th>Status</th><th class="right">Actions</th></tr>
+        </thead>
+        <tbody>
+          @for (r of visible(); track r.p.id) {
+            <tr class="clickable" (click)="edit(r)">
+              <td>
+                <div class="bold ellipsis name-cell">{{ r.legacy ? r.p.code : r.p.name }}</div>
+                <div class="tiny muted">
+                  @if (r.legacy) { <span class="badge-classic">Classic code</span> } @else if (r.p.method === 'coupon') { Code <span class="mono">{{ r.p.code }}</span> } @else { Automatic }
+                </div>
+              </td>
+              <td>
+                <div class="row nowrap type-cell"><app-icon [name]="r.icon" [size]="15" /><span class="small bold">{{ r.typeTitle }}</span></div>
+                <div class="small muted reward-cell">{{ r.reward }}</div>
+              </td>
+              <td class="small applies-cell">{{ r.applies }}</td>
+              <td class="small">{{ r.channel }}</td>
+              <td class="right num">{{ r.used }}{{ r.limit != null ? ' / ' + r.limit : '' }}</td>
+              <td class="small dates-cell">{{ r.dates }}</td>
+              <td><span [class]="'pill ' + statusClass(r.status)">{{ statusLabel[r.status] }}</span></td>
+              <td class="right actions-cell" (click)="$event.stopPropagation()">
+                <button class="btn btn-ghost btn-icon btn-sm" (click)="edit(r)" title="Edit" aria-label="Edit"><app-icon name="edit" [size]="16" /></button>
+                <button class="btn btn-ghost btn-sm" [disabled]="busy()" (click)="toggle(r)">{{ toggleLabel(r) }}</button>
+                <button class="btn btn-ghost btn-icon btn-sm" (click)="acting.set(r)" title="More actions" aria-label="More actions"><app-icon name="more" [size]="16" /></button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="8" class="center muted">Nothing matches. <button class="btn btn-ghost btn-sm" (click)="clearFilters()">Clear filters</button></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (filtered().length > visible().length) {
+      <button class="btn btn-block" (click)="limit.set(limit() + 100)">Show more ({{ filtered().length - visible().length }})</button>
+    }
+
+    <p class="tiny muted rule-note"><app-icon name="alert" [size]="14" /> One discount per sale: when several promotions fit a cart, the one that saves the customer the most is used (ties: higher priority, then an entered code).</p>
+  }
+</div>
+
+@if (acting(); as r) {
+  <kf-sheet [title]="r.legacy ? 'Code ' + r.p.code : r.p.name" [subtitle]="r.reward" (closed)="acting.set(null)">
+    <div class="stack-sm">
+      <dl class="kv small">
+        <dt>Status</dt><dd><span [class]="'pill ' + statusClass(r.status)">{{ statusLabel[r.status] }}</span></dd>
+        <dt>Type</dt><dd>{{ r.typeTitle }}@if (r.legacy) { · Classic code }</dd>
+        <dt>Applies to</dt><dd>{{ r.applies }}</dd>
+        <dt>Channel</dt><dd>{{ r.channel }}</dd>
+        <dt>Dates</dt><dd>{{ r.dates }}</dd>
+        <dt>Used</dt><dd>{{ r.used }}{{ r.limit != null ? ' of ' + r.limit : '' }}</dd>
+      </dl>
+      <div class="sheet-actions-list">
+        <button class="list-item" (click)="edit(r)"><app-icon name="edit" [size]="18" /><span class="li-main">{{ r.legacy ? 'Edit in classic editor' : 'Edit' }}</span></button>
+        <button class="list-item" (click)="duplicate(r)"><app-icon name="copy" [size]="18" /><span class="li-main">{{ r.legacy ? 'Duplicate as new promotion' : 'Duplicate' }}</span></button>
+        <button class="list-item" [disabled]="busy()" (click)="toggle(r)"><app-icon [name]="r.p.state === 'active' ? 'lock' : 'zap'" [size]="18" /><span class="li-main">{{ toggleLabel(r) }}</span></button>
+        <button class="list-item" (click)="redemptions(r)"><app-icon name="chart" [size]="18" /><span class="li-main">View redemptions</span></button>
+        <button class="list-item text-danger" [disabled]="busy()" (click)="remove(r)"><app-icon name="trash" [size]="18" /><span class="li-main">Delete</span></button>
+      </div>
+    </div>
+  </kf-sheet>
+}

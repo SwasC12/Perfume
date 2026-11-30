@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ShopAdminService } from '../../shop-admin.service';
+import { PromotionsService } from '../../promotions/promotions.service';
 import { UiService } from '../../core/ui.service';
 import { SheetComponent } from '../../shared/sheet.component';
 import { IconComponent } from '../../icon.component';
@@ -62,7 +64,7 @@ function presetOf(d: Discount): Preset {
 
 @Component({
   standalone: true,
-  imports: [FormsModule, NgTemplateOutlet, IconComponent, SheetComponent],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, IconComponent, SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .types { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
@@ -82,13 +84,17 @@ function presetOf(d: Discount): Preset {
 <div class="page narrow">
   <header class="page-head compact">
     <div>
-      <h1 class="page-title">Discounts</h1>
+      <a class="back" routerLink="/promotions"><app-icon name="chevron-left" [size]="16" /> Promotions</a>
+      <h1 class="page-title">Classic codes</h1>
       <p class="page-sub">{{ activeCount() }} active · {{ shop.discounts().length }} code{{ shop.discounts().length === 1 ? '' : 's' }}</p>
     </div>
     <div class="page-actions">
+      <a class="btn" routerLink="/promotions"><app-icon name="percent" [size]="16" /> All promotions</a>
       <button class="btn btn-primary" (click)="openNew()"><app-icon name="plus" [size]="16" /> New code</button>
     </div>
   </header>
+
+  <p class="small muted">The original simple discount codes. They keep working exactly as before and follow the one-discount-per-sale rule. For automatic offers, gifts, bundles, tiers and rules, create a <a routerLink="/promotions/new">new promotion</a>.</p>
 
   @if (shop.discounts().length) {
     <div class="chips">
@@ -339,7 +345,34 @@ function presetOf(d: Discount): Preset {
 })
 export class DiscountsPage {
   readonly shop = inject(ShopAdminService);
+  private promos = inject(PromotionsService);
   private ui = inject(UiService);
+
+  /** ?code=ABC opens that code (from the Promotions list); ?new=1 starts a new code. */
+  readonly code = input<string>();
+  readonly new = input<string>();
+  private openedFor: string | null = null;
+
+  constructor() {
+    effect(() => {
+      const code = String(this.code() || '').toUpperCase();
+      const fresh = this.new();
+      const list = this.shop.discounts();
+      const key = code ? 'code:' + code : fresh ? 'new' : '';
+      if (!key || this.openedFor === key) return;
+      untracked(() => {
+        if (code) {
+          const d = list.find((x) => x.code.toUpperCase() === code);
+          if (!d) return; // wait for the codes to load
+          this.openedFor = key;
+          this.edit(d);
+        } else {
+          this.openedFor = key;
+          this.openNew();
+        }
+      });
+    });
+  }
 
   readonly presets = PRESETS;
   readonly sizeOpts = SIZE_OPTS;
@@ -599,6 +632,8 @@ export class DiscountsPage {
   async save(): Promise<void> {
     const built = this.build(true);
     if (typeof built === 'string') { this.ui.toast(built, 'err'); return; }
+    const clash = this.promos.promotions().find((p) => String(p.code || '').toUpperCase() === built.code);
+    if (clash && !this.existing()) { this.ui.toast(`${built.code} is already used by the promotion “${clash.name}”`, 'err'); return; }
     const existing = this.shop.discounts().find((x) => x.code === built.code);
     if (existing && !this.existing()) {
       if (!(await this.ui.confirm({ title: 'Code exists', message: `${built.code} already exists. Replace its settings?`, confirmLabel: 'Replace' }))) return;

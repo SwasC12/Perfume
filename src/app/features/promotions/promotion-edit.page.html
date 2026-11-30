@@ -1,0 +1,555 @@
+@if (!ready()) {
+  <div class="page"><kf-loader label="Loading promotion…" /></div>
+} @else if (notFound()) {
+  <div class="page narrow">
+    <div class="card"><div class="empty">
+      <span class="empty-icon"><app-icon name="percent" [size]="24" /></span>
+      <h3>Promotion not found</h3>
+      <p>It may have been deleted.</p>
+      <a class="btn btn-primary" routerLink="/promotions">Back to promotions</a>
+    </div></div>
+  </div>
+} @else {
+<div class="page">
+  <header class="page-head compact">
+    <div>
+      <a class="back" routerLink="/promotions"><app-icon name="chevron-left" [size]="16" /> Promotions</a>
+      <h1 class="page-title row nowrap"><span class="ellipsis">{{ title() }}</span> <span [class]="'pill ' + statusClass(liveStatus())">{{ statusLabel[liveStatus()] }}</span></h1>
+      <p class="page-sub">{{ f.id ? 'Used ' + f.usedCount + ' time' + (f.usedCount === 1 ? '' : 's') : 'Build it step by step — the preview on the right uses the real checkout maths.' }}</p>
+    </div>
+  </header>
+
+  <div class="split">
+    <div class="stack" (input)="touch()" (change)="touch()">
+
+      <!-- 1. Basics -->
+      <section class="card sec">
+        <button type="button" class="sec-head" (click)="toggle('basics')" [attr.aria-expanded]="isOpen('basics')">
+          <span class="sec-n">1</span>
+          <span class="sec-t"><strong>Basics</strong><span class="small muted ellipsis">{{ summaries().basics }}</span></span>
+          @if (sectionErrors('basics')) { <span class="badge alert">{{ sectionErrors('basics') }}</span> }
+          <app-icon name="chevron-down" [size]="18" [class.rot]="isOpen('basics')" />
+        </button>
+        @if (isOpen('basics')) {
+          <div class="sec-body form">
+            <div class="field">
+              <label for="p-name">Internal name</label>
+              <input id="p-name" type="text" maxlength="80" placeholder="e.g. December 3 for 2 on 50ml" [(ngModel)]="f.name" />
+              @if (err('basics.name'); as e) { <span class="error">{{ e }}</span> }
+            </div>
+            <div class="field">
+              <label for="p-desc">Customer-facing description <span class="muted">(optional)</span></label>
+              <input id="p-desc" type="text" maxlength="120" placeholder="e.g. Any 3 bottles for R600" [(ngModel)]="f.description" />
+              <span class="hint">Shown to shoppers and at the till. Leave empty to show the name.</span>
+            </div>
+
+            <div class="field">
+              <span class="field-label">How it applies</span>
+              <div class="seg block">
+                <button type="button" [class.on]="f.method === 'automatic'" (click)="setMethod('automatic')">Automatic</button>
+                <button type="button" [class.on]="f.method === 'coupon'" (click)="setMethod('coupon')">Coupon code</button>
+              </div>
+              <span class="hint">{{ f.method === 'automatic' ? 'Applies by itself whenever the cart qualifies.' : 'Applies only when the code is entered online or at the till.' }}</span>
+            </div>
+            @if (f.method === 'coupon') {
+              <div class="field">
+                <label for="p-code">Code</label>
+                <input id="p-code" type="text" maxlength="30" autocomplete="off" class="mono" style="text-transform: uppercase" placeholder="WELCOME10" [(ngModel)]="f.code" />
+                @if (err('basics.code'); as e) { <span class="error">{{ e }}</span> } @else { <span class="hint">3–30 letters, numbers, - or _. Must be unique (incl. classic codes).</span> }
+              </div>
+            }
+
+            <div class="field">
+              <span class="field-label">Where</span>
+              <div class="row">
+                <label class="check"><input type="checkbox" [(ngModel)]="f.online" /> Online shop</label>
+                <label class="check"><input type="checkbox" [(ngModel)]="f.pos" /> Till (POS)</label>
+              </div>
+              @if (err('basics.channels'); as e) { <span class="error">{{ e }}</span> }
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <span class="field-label">Starts <span class="muted">(SA time, optional)</span></span>
+                <div class="row nowrap dt"><input type="date" aria-label="Start date" [(ngModel)]="f.startDate" /><input type="time" aria-label="Start time" [(ngModel)]="f.startTime" [disabled]="!f.startDate" /></div>
+                @if (err('basics.start'); as e) { <span class="error">{{ e }}</span> }
+              </div>
+              <div class="field">
+                <span class="field-label">Ends <span class="muted">(SA time, optional)</span></span>
+                <div class="row nowrap dt"><input type="date" aria-label="End date" [(ngModel)]="f.endDate" /><input type="time" aria-label="End time" [(ngModel)]="f.endTime" [disabled]="!f.endDate" /></div>
+                @if (err('basics.end'); as e) { <span class="error">{{ e }}</span> }
+              </div>
+            </div>
+            <div class="field">
+              <span class="field-label">Only on these days <span class="muted">(none = every day)</span></span>
+              <div class="chips wrap">
+                @for (d of weekOrder; track d) { <button type="button" class="chip" [class.on]="hasDay(d)" (click)="toggleDay(d)">{{ weekdays[d] }}</button> }
+              </div>
+            </div>
+            <div class="field">
+              <span class="field-label">Only between <span class="muted">(daily, SA time, optional — e.g. a happy hour)</span></span>
+              <div class="row nowrap dt">
+                <input type="time" aria-label="From time" [(ngModel)]="f.timeFrom" /><span class="muted">to</span><input type="time" aria-label="To time" [(ngModel)]="f.timeTo" />
+                @if (f.timeFrom || f.timeTo) { <button type="button" class="btn btn-ghost btn-sm" (click)="f.timeFrom = ''; f.timeTo = ''; touch()">Clear</button> }
+              </div>
+              @if (err('basics.window'); as e) { <span class="error">{{ e }}</span> }
+            </div>
+
+            <div class="field">
+              <span class="field-label">State</span>
+              <div class="seg block">
+                <button type="button" [class.on]="f.state === 'draft'" (click)="setState('draft')">Draft</button>
+                <button type="button" [class.on]="f.state === 'active'" (click)="setState('active')">Active</button>
+                <button type="button" [class.on]="f.state === 'paused'" (click)="setState('paused')">Paused</button>
+              </div>
+              <span class="hint">Live status now: <strong>{{ statusLabel[liveStatus()] }}</strong>. Active promotions start and stop by themselves on their dates.</span>
+            </div>
+          </div>
+        }
+      </section>
+
+      <!-- 2. Mechanics & reward -->
+      <section class="card sec">
+        <button type="button" class="sec-head" (click)="toggle('mech')" [attr.aria-expanded]="isOpen('mech')">
+          <span class="sec-n">2</span>
+          <span class="sec-t"><strong>Type &amp; reward</strong><span class="small muted ellipsis">{{ summaries().mech }}</span></span>
+          @if (sectionErrors('mech')) { <span class="badge alert">{{ sectionErrors('mech') }}</span> }
+          <app-icon name="chevron-down" [size]="18" [class.rot]="isOpen('mech')" />
+        </button>
+        @if (isOpen('mech')) {
+          <div class="sec-body form">
+            @if (!f.type) {
+              <p class="small muted">What kind of promotion?</p>
+              <div class="types">
+                @for (t of types; track t.id) {
+                  <button type="button" class="type" (click)="choose(t.id)">
+                    <span class="avatar"><app-icon [name]="t.icon" [size]="18" /></span>
+                    <span><strong>{{ t.title }}</strong><small>{{ t.sub }}</small></span>
+                  </button>
+                }
+              </div>
+              @if (err('mech.type'); as e) { <span class="error">{{ e }}</span> }
+            } @else {
+              <div class="row between">
+                <span class="chosen"><span class="avatar"><app-icon [name]="typeInfo()!.icon" [size]="18" /></span><strong>{{ typeInfo()!.title }}</strong></span>
+                <button type="button" class="btn btn-ghost btn-sm" (click)="clearType()">Change type</button>
+              </div>
+
+              @switch (f.type) {
+                @case ('percent') {
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="m-pct">% off</label>
+                      <input id="m-pct" type="number" min="1" max="100" inputmode="decimal" placeholder="20" [(ngModel)]="f.percent" />
+                      @if (err('mech.percent'); as e) { <span class="error">{{ e }}</span> }
+                    </div>
+                    <ng-container *ngTemplateOutlet="applyToTpl" />
+                  </div>
+                  <ng-container *ngTemplateOutlet="countTpl" />
+                }
+                @case ('fixed') {
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="m-amt">Rand off</label>
+                      <input id="m-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="50" [(ngModel)]="f.amount" />
+                      @if (err('mech.amount'); as e) { <span class="error">{{ e }}</span> }
+                    </div>
+                    <ng-container *ngTemplateOutlet="applyToTpl" />
+                  </div>
+                  <ng-container *ngTemplateOutlet="countTpl" />
+                }
+                @case ('price') {
+                  <div class="field">
+                    <label for="m-price">Special price per item (R)</label>
+                    <input id="m-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="249" [(ngModel)]="f.price" />
+                    @if (err('mech.price'); as e) { <span class="error">{{ e }}</span> }
+                    <span class="hint">Each eligible item costs this while the promotion runs. The product’s own price is not changed, and a price is never raised. Choose the products under <button type="button" class="linkish" (click)="toggle('elig')">Eligibility</button>.</span>
+                  </div>
+                }
+                @case ('multibuy') {
+                  <div class="field-row three">
+                    <div class="field">
+                      <label for="m-mbg">Any (items)</label>
+                      <input id="m-mbg" type="number" min="2" step="1" inputmode="numeric" [(ngModel)]="f.mbGroup" />
+                      @if (err('mech.mbGroup'); as e) { <span class="error">{{ e }}</span> }
+                    </div>
+                    <div class="field">
+                      <label for="m-mbr">Deal</label>
+                      <select id="m-mbr" [(ngModel)]="f.mbReward">
+                        <option value="price">for a set price</option>
+                        <option value="percent">% off the set</option>
+                        <option value="fixed">R off the set</option>
+                        <option value="free">cheapest free / reduced</option>
+                      </select>
+                    </div>
+                    @if (f.mbReward !== 'free') {
+                      <div class="field">
+                        <label for="m-mbv">{{ f.mbReward === 'percent' ? '% off' : f.mbReward === 'price' ? 'Set price (R)' : 'R off' }}</label>
+                        <input id="m-mbv" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="f.mbValue" />
+                        @if (err('mech.mbValue'); as e) { <span class="error">{{ e }}</span> }
+                      </div>
+                    }
+                  </div>
+                  @if (f.mbReward === 'free') {
+                    <div class="field-row">
+                      <div class="field">
+                        <label for="m-mbf">Cheapest items per set</label>
+                        <input id="m-mbf" type="number" min="1" step="1" inputmode="numeric" [(ngModel)]="f.mbFreeCount" />
+                        @if (err('mech.mbFreeCount'); as e) { <span class="error">{{ e }}</span> }
+                      </div>
+                      <div class="field">
+                        <label for="m-mbp">get % off (100 = free)</label>
+                        <input id="m-mbp" type="number" min="1" max="100" inputmode="decimal" [(ngModel)]="f.mbFreePercent" />
+                        @if (err('mech.mbFreePercent'); as e) { <span class="error">{{ e }}</span> }
+                      </div>
+                    </div>
+                  }
+                  <label class="switch"><input type="checkbox" [(ngModel)]="f.mbSame" /><span></span> Same fragrance only</label>
+                  <span class="hint">{{ f.mbSame ? 'Sets only count items of the same product (e.g. 3 × the same scent, any sizes allowed by Eligibility).' : 'Mix & match: any eligible items make up a set.' }} Items that don’t complete a set stay full price. Which items are eligible is set under Eligibility.</span>
+                }
+                @case ('bxgy') {
+                  <div class="field-row three">
+                    <div class="field">
+                      <label for="m-bxb">Buy</label>
+                      <input id="m-bxb" type="number" min="1" step="1" inputmode="numeric" [(ngModel)]="f.bxBuy" />
+                      @if (err('mech.bxBuy'); as e) { <span class="error">{{ e }}</span> }
+                    </div>
+                    <div class="field">
+                      <label for="m-bxg">Get</label>
+                      <input id="m-bxg" type="number" min="1" step="1" inputmode="numeric" [(ngModel)]="f.bxGet" />
+                      @if (err('mech.bxGet'); as e) { <span class="error">{{ e }}</span> }
+                    </div>
+                    <div class="field">
+                      <label for="m-bxr">At</label>
+                      <select id="m-bxr" [(ngModel)]="f.bxReward">
+                        <option value="free">Free</option>
+                        <option value="percent">% off</option>
+                        <option value="fixed">R off</option>
+                        <option value="price">Fixed price</option>
+                      </select>
+                    </div>
+                  </div>
+                  @if (f.bxReward !== 'free') {
+                    <div class="field">
+                      <label for="m-bxv">{{ f.bxReward === 'percent' ? '% off each reward item' : f.bxReward === 'fixed' ? 'R off each reward item' : 'Price of each reward item (R)' }}</label>
+                      <input id="m-bxv" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="f.bxValue" />
+                      @if (err('mech.bxValue'); as e) { <span class="error">{{ e }}</span> }
+                    </div>
+                  }
+                  <div class="field">
+                    <span class="field-label">Reward items</span>
+                    <div class="seg block">
+                      <button type="button" [class.on]="!f.bxSeparate" (click)="f.bxSeparate = false; touch()">Same eligible items</button>
+                      <button type="button" [class.on]="f.bxSeparate" (click)="f.bxSeparate = true; touch()">Different group</button>
+                    </div>
+                  </div>
+                  @if (f.bxSeparate) {
+                    <div class="sub-box">
+                      <promo-selector [sel]="f.bxGetSel" [rev]="revNum()" (changed)="touch()" />
+                      @if (err('mech.bxGetSel'); as e) { <span class="error">{{ e }}</span> }
+                    </div>
+                  }
+                  <span class="hint">The customer buys {{ f.bxBuy || 'X' }} eligible items (Eligibility) and the cheapest {{ f.bxGet || 'Y' }} {{ f.bxSeparate ? 'reward-group' : 'other' }} items get the deal. It repeats as often as the cart allows — limit the number of times under Limits.</span>
+                }
+                @case ('bundle') {
+                  <div class="stack-sm">
+                    <span class="field-label">The bundle is made of</span>
+                    @for (c of f.components; track $index; let i = $index) {
+                      <div class="comp">
+                        <div class="row nowrap comp-head">
+                          <input type="number" min="1" step="1" inputmode="numeric" aria-label="Quantity" class="qty" [(ngModel)]="c.qty" />
+                          <span class="muted">×</span>
+                          <button type="button" class="btn btn-sm comp-pick" (click)="openComponent.set(openComponent() === i ? null : i)">
+                            <span class="ellipsis">{{ componentSummary(i) }}</span> <app-icon name="chevron-down" [size]="14" />
+                          </button>
+                          <button type="button" class="btn btn-ghost btn-icon btn-sm" (click)="removeComponent(i)" aria-label="Remove part" [disabled]="f.components.length <= 1"><app-icon name="trash" [size]="16" /></button>
+                        </div>
+                        @if (err('mech.comp.' + i); as e) { <span class="error">{{ e }}</span> }
+                        @if (openComponent() === i) {
+                          <div class="sub-box">
+                            <div class="field">
+                              <label [for]="'m-cl' + i">Label <span class="muted">(optional, shown in hints)</span></label>
+                              <input [id]="'m-cl' + i" type="text" maxlength="40" placeholder="e.g. men’s 50ml" [(ngModel)]="c.label" />
+                            </div>
+                            <promo-selector [sel]="c.selector" [rev]="revNum()" (changed)="touch()" />
+                          </div>
+                        }
+                      </div>
+                    }
+                    <button type="button" class="btn btn-sm" style="align-self: flex-start" (click)="addComponent()"><app-icon name="plus" [size]="14" /> Add part</button>
+                    @if (err('mech.components'); as e) { <span class="error">{{ e }}</span> }
+                  </div>
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="m-bp">Bundle deal</label>
+                      <select id="m-bp" [(ngModel)]="f.bundlePricing">
+                        <option value="price">Bundle price</option>
+                        <option value="percent">% off the bundle</option>
+                        <option value="fixed">R off the bundle</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="m-bv">{{ f.bundlePricing === 'percent' ? '% off' : f.bundlePricing === 'price' ? 'Price (R)' : 'R off' }}</label>
+                      <input id="m-bv" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="f.bundleValue" />
+                      @if (err('mech.bundleValue'); as e) { <span class="error">{{ e }}</span> }
+                    </div>
+                  </div>
+                  <span class="hint">Each complete bundle in the cart gets the deal (a part with nothing chosen accepts any item, so customers can mix and match). Bottles are never counted twice.</span>
+                }
+                @case ('tiered') { <ng-container *ngTemplateOutlet="tiersTpl" /> }
+                @case ('spend') { <ng-container *ngTemplateOutlet="tiersTpl" /> }
+                @case ('gift') {
+                  <p class="notice"><app-icon name="star" [size]="16" /> <span>No money off — the gift below is added when the cart qualifies. Set what triggers it under Eligibility and Conditions (e.g. minimum spend, a product in the cart, or a coupon code).</span></p>
+                }
+                @case ('delivery') {
+                  <p class="notice"><app-icon name="truck" [size]="16" /> <span>The online delivery fee becomes R0. No effect at the till or on collection orders.</span></p>
+                }
+              }
+
+              <!-- Free gifts: any type -->
+              <div class="stack-sm gifts">
+                <span class="field-label">Free gifts @if (f.type !== 'gift') { <span class="muted">(optional, added on top)</span> }</span>
+                @for (g of f.gifts; track $index; let i = $index) {
+                  <div class="gift">
+                    <select aria-label="Gift product" [ngModel]="g.productId" (ngModelChange)="setGiftProduct(g, $event)">
+                      <option value="">Choose product…</option>
+                      @for (p of giftProducts(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
+                    </select>
+                    <select aria-label="Gift size" [(ngModel)]="g.sizeKey" [disabled]="!g.productId">
+                      @for (s of giftSizes(g); track s.key) { <option [value]="s.key">{{ s.label }}{{ s.stock ? ' · ' + s.stock : '' }}</option> }
+                    </select>
+                    <input type="number" min="1" step="1" inputmode="numeric" aria-label="Gift quantity" [(ngModel)]="g.qty" />
+                    <button type="button" class="btn btn-ghost btn-icon btn-sm" (click)="removeGift(i)" aria-label="Remove gift"><app-icon name="trash" [size]="16" /></button>
+                  </div>
+                  @if (err('mech.gift.' + i); as e) { <span class="error">{{ e }}</span> }
+                  @else if (giftValue(g) != null) { <span class="tiny muted">Worth R{{ giftValue(g) }} each (product price).</span> }
+                }
+                @if (err('mech.gifts'); as e) { <span class="error">{{ e }}</span> }
+                <button type="button" class="btn btn-sm" style="align-self: flex-start" (click)="addGift()"><app-icon name="plus" [size]="14" /> Add free gift</button>
+                @if (f.gifts.length) { <span class="hint tiny">Added to the order automatically. A gift that is out of stock is skipped. Its value counts when picking the best offer.</span> }
+              </div>
+
+              @if (f.type !== 'delivery') {
+                <label class="switch"><input type="checkbox" [(ngModel)]="f.freeDelivery" /><span></span> Also free delivery (online)</label>
+              }
+            }
+          </div>
+        }
+      </section>
+
+      <!-- 3. Eligibility -->
+      <section class="card sec">
+        <button type="button" class="sec-head" (click)="toggle('elig')" [attr.aria-expanded]="isOpen('elig')">
+          <span class="sec-n">3</span>
+          <span class="sec-t"><strong>Eligible items</strong><span class="small muted ellipsis">{{ summaries().elig }}</span></span>
+          @if (sectionErrors('elig')) { <span class="badge alert">{{ sectionErrors('elig') }}</span> }
+          <app-icon name="chevron-down" [size]="18" [class.rot]="isOpen('elig')" />
+        </button>
+        @if (isOpen('elig')) {
+          <div class="sec-body form">
+            <p class="small muted">Which items count towards the offer and can get the discount.@if (f.type === 'bundle') { For bundles, each part picks its own items above; this narrows all of them. }</p>
+            <promo-selector [sel]="f.include" [rev]="revNum()" (changed)="touch()" />
+            @if (err('elig.include'); as e) { <span class="error">{{ e }}</span> }
+            <label class="switch"><input type="checkbox" [(ngModel)]="f.excludeSaleItems" /><span></span> Exclude items already on sale</label>
+            @if (!hasExclude() && !showExclude()) {
+              <button type="button" class="btn btn-sm" style="align-self: flex-start" (click)="showExclude.set(true)"><app-icon name="minus" [size]="14" /> Exclude some items</button>
+            } @else {
+              <div class="sub-box">
+                <span class="section-title muted">Never eligible</span>
+                <promo-selector [sel]="f.exclude" [rev]="revNum()" (changed)="touch()" />
+              </div>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- 4. Conditions -->
+      <section class="card sec">
+        <button type="button" class="sec-head" (click)="toggle('cond')" [attr.aria-expanded]="isOpen('cond')">
+          <span class="sec-n">4</span>
+          <span class="sec-t"><strong>Conditions</strong><span class="small muted ellipsis">{{ summaries().cond }}</span></span>
+          @if (sectionErrors('cond')) { <span class="badge alert">{{ sectionErrors('cond') }}</span> }
+          <app-icon name="chevron-down" [size]="18" [class.rot]="isOpen('cond')" />
+        </button>
+        @if (isOpen('cond')) {
+          <div class="sec-body form">
+            <div class="field-row">
+              <div class="field">
+                <label for="c-min">Minimum spend (R)</label>
+                <input id="c-min" type="number" min="0" step="0.01" inputmode="decimal" placeholder="None" [(ngModel)]="f.minSpend" />
+                @if (err('cond.minSpend'); as e) { <span class="error">{{ e }}</span> } @else { <span class="hint">Whole cart, before discounts.</span> }
+              </div>
+              <div class="field">
+                <label for="c-minq">Minimum eligible items</label>
+                <input id="c-minq" type="number" min="0" step="1" inputmode="numeric" placeholder="None" [(ngModel)]="f.minQty" />
+                @if (err('cond.minQty'); as e) { <span class="error">{{ e }}</span> }
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Customer rules <span class="muted">(tap to add)</span></span>
+              <div class="chips wrap">
+                <button type="button" class="chip" (click)="quickAdd('first')">First order only</button>
+                <button type="button" class="chip" (click)="quickAdd('returning')">Returning customers</button>
+                <button type="button" class="chip" (click)="quickAdd('inactive')">Inactive 60+ days</button>
+                <button type="button" class="chip" (click)="quickAdd('selected')">Selected customers</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Rules</span>
+              <promo-cond-group [group]="f.conditions" [showErrors]="showErrors()" [rev]="revNum()" (changed)="touch()" />
+              @if (err('cond.tree'); as e) { <span class="error">{{ e }}</span> }
+              <span class="hint">No rules = always applies (when the items qualify). Times are South African time.</span>
+            </div>
+            @if (needsCustomer()) {
+              <div class="notice warn"><app-icon name="users" [size]="16" /><span>This promotion only works for a <strong>known customer</strong>: at the till pick the customer; online they must be signed in or identified. That is true even when the customer rule sits inside an “any of these (OR)” group — an unknown buyer never gets it.</span></div>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- 5. Limits -->
+      <section class="card sec">
+        <button type="button" class="sec-head" (click)="toggle('limits')" [attr.aria-expanded]="isOpen('limits')">
+          <span class="sec-n">5</span>
+          <span class="sec-t"><strong>Limits</strong><span class="small muted ellipsis">{{ summaries().limits }}</span></span>
+          @if (sectionErrors('limits')) { <span class="badge alert">{{ sectionErrors('limits') }}</span> }
+          <app-icon name="chevron-down" [size]="18" [class.rot]="isOpen('limits')" />
+        </button>
+        @if (isOpen('limits')) {
+          <div class="sec-body form">
+            <div class="field-row">
+              <div class="field">
+                <label for="l-total">Total uses</label>
+                <input id="l-total" type="number" min="0" step="1" inputmode="numeric" placeholder="Unlimited" [(ngModel)]="f.totalUses" />
+                @if (err('limits.totalUses'); as e) { <span class="error">{{ e }}</span> } @else if (f.id) { <span class="hint">Used {{ f.usedCount }} so far.</span> }
+              </div>
+              <div class="field">
+                <label for="l-per">Uses per customer</label>
+                <input id="l-per" type="number" min="0" step="1" inputmode="numeric" placeholder="Unlimited" [(ngModel)]="f.perCustomer" />
+                @if (err('limits.perCustomer'); as e) { <span class="error">{{ e }}</span> } @else if (f.perCustomer) { <span class="hint">Needs a known customer (till: pick them; online: signed in).</span> }
+              </div>
+            </div>
+            <div class="field-row">
+              @if (limitApplies('maxDiscount')) {
+                <div class="field">
+                  <label for="l-cap">Maximum discount per order (R)</label>
+                  <input id="l-cap" type="number" min="0" step="0.01" inputmode="decimal" placeholder="No cap" [(ngModel)]="f.maxDiscount" />
+                  @if (err('limits.maxDiscount'); as e) { <span class="error">{{ e }}</span> }
+                </div>
+              }
+              @if (limitApplies('maxDiscountedUnits')) {
+                <div class="field">
+                  <label for="l-units">Max discounted items per order</label>
+                  <input id="l-units" type="number" min="0" step="1" inputmode="numeric" placeholder="No limit" [(ngModel)]="f.maxDiscountedUnits" />
+                  @if (err('limits.maxDiscountedUnits'); as e) { <span class="error">{{ e }}</span> }
+                </div>
+              }
+              @if (limitApplies('maxApplications')) {
+                <div class="field">
+                  <label for="l-apps">Max {{ f.type === 'bxgy' ? 'rewards' : 'sets' }} per order</label>
+                  <input id="l-apps" type="number" min="0" step="1" inputmode="numeric" placeholder="No limit" [(ngModel)]="f.maxApplications" />
+                  @if (err('limits.maxApplications'); as e) { <span class="error">{{ e }}</span> }
+                </div>
+              }
+            </div>
+            @if (f.gifts.length) { <span class="hint small">Gift stock is checked automatically: no gift is given when it’s out of stock.</span> }
+          </div>
+        }
+      </section>
+
+      <!-- 6. Priority -->
+      <section class="card sec">
+        <button type="button" class="sec-head" (click)="toggle('priority')" [attr.aria-expanded]="isOpen('priority')">
+          <span class="sec-n">6</span>
+          <span class="sec-t"><strong>Priority &amp; combining</strong><span class="small muted ellipsis">{{ summaries().priority }} · one discount per sale</span></span>
+          @if (sectionErrors('priority')) { <span class="badge alert">{{ sectionErrors('priority') }}</span> }
+          <app-icon name="chevron-down" [size]="18" [class.rot]="isOpen('priority')" />
+        </button>
+        @if (isOpen('priority')) {
+          <div class="sec-body form">
+            <div class="notice">
+              <app-icon name="layers" [size]="16" />
+              <span><strong>One discount per sale (store rule).</strong> Promotions never stack. When several fit a cart, the one worth the most to the customer is used — money off, plus free delivery and gift value. Product sale prices still apply (they’re prices, not discounts), and the referral free 30ml is separate. A weaker code is refused with “A better offer already applies”.</span>
+            </div>
+            <div class="field">
+              <label for="p-prio">Priority</label>
+              <input id="p-prio" type="number" step="1" inputmode="numeric" [(ngModel)]="f.priority" />
+              @if (err('priority.priority'); as e) { <span class="error">{{ e }}</span> } @else { <span class="hint">Only breaks ties: if two promotions save exactly the same, the higher number wins (then an entered code).</span> }
+            </div>
+          </div>
+        }
+      </section>
+    </div>
+
+    <!-- 7. Live preview -->
+    <aside class="stack sticky-side preview">
+      <section class="card">
+        <div class="card-head"><h2>Preview</h2><span class="tiny muted">real checkout maths</span></div>
+        <div class="card-body stack">
+          <div class="notice ok"><app-icon name="tag" [size]="16" /><span>{{ f.type ? sentence() : 'Choose a type to see the summary.' }}</span></div>
+          <promo-simulator [promo]="draft()" />
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="action-bar">
+    @if (errorCount()) { <span class="small text-danger bar-note">{{ errorCount() }} thing{{ errorCount() === 1 ? '' : 's' }} to fix</span> }
+    @if (f.id) { <button class="btn btn-ghost text-danger hide-phone" [disabled]="saving()" (click)="remove()"><app-icon name="trash" [size]="16" /> Delete</button> }
+    <span class="spacer hide-phone"></span>
+    <a class="btn hide-phone" routerLink="/promotions">Cancel</a>
+    @if (f.state !== 'draft') { <button class="btn" [disabled]="saving()" (click)="save(true)">Save as draft</button> }
+    <button class="btn btn-primary" [disabled]="saving()" (click)="save()">
+      @if (saving()) { <kf-loader [size]="18" inline /> Saving… } @else { {{ primaryLabel() }} }
+    </button>
+  </div>
+</div>
+
+<ng-template #applyToTpl>
+  <div class="field">
+    <label for="m-apply">Take it off</label>
+    <select id="m-apply" [ngModel]="f.applyTo" (ngModelChange)="setApplyTo($event)">
+      <option value="qualifying">{{ hasInclude() ? 'the eligible items’ total' : 'the whole order' }}</option>
+      <option value="each">each eligible item</option>
+      <option value="cheapest">the cheapest item(s)</option>
+      <option value="mostExpensive">the most expensive item(s)</option>
+    </select>
+  </div>
+</ng-template>
+
+<ng-template #countTpl>
+  @if (usesCount(f.applyTo)) {
+    <div class="field">
+      <label for="m-count">How many items</label>
+      <input id="m-count" type="number" min="1" step="1" inputmode="numeric" [(ngModel)]="f.count" />
+      @if (err('mech.count'); as e) { <span class="error">{{ e }}</span> }
+    </div>
+  }
+</ng-template>
+
+<ng-template #tiersTpl>
+  <div class="stack-sm">
+    <span class="field-label">{{ f.type === 'spend' ? 'Spend on eligible items' : 'Eligible items in the cart' }} → saving</span>
+    @for (t of f.tiers; track $index; let i = $index) {
+      <div class="tier">
+        <span class="muted small">{{ f.type === 'spend' ? 'R' : '' }}</span>
+        <input type="number" min="0" [step]="f.type === 'spend' ? 0.01 : 1" inputmode="decimal" [attr.aria-label]="f.type === 'spend' ? 'Spend from (R)' : 'From items'" [placeholder]="f.type === 'spend' ? '500' : '3'" [(ngModel)]="t.min" />
+        <span class="muted small">{{ f.type === 'spend' ? '+' : '+ items' }}</span>
+        <select aria-label="Saving type" [(ngModel)]="t.type">
+          <option value="percent">% off</option>
+          <option value="fixed">R off</option>
+          <option value="price">price each</option>
+        </select>
+        <input type="number" min="0" step="0.01" inputmode="decimal" aria-label="Saving" [(ngModel)]="t.value" />
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" (click)="removeTier(i)" aria-label="Remove tier" [disabled]="f.tiers.length <= 1"><app-icon name="trash" [size]="16" /></button>
+      </div>
+      @if (err('mech.tier.' + i); as e) { <span class="error">{{ e }}</span> }
+    }
+    @if (err('mech.tiers'); as e) { <span class="error">{{ e }}</span> }
+    <button type="button" class="btn btn-sm" style="align-self: flex-start" (click)="addTier()"><app-icon name="plus" [size]="14" /> Add tier</button>
+    <span class="hint">The highest tier reached applies to the eligible items. “R off” comes off their total; “price each” sets each item’s price. Want a gift at a spend level instead? Use “Free gift only” with a minimum spend.</span>
+  </div>
+</ng-template>
+}

@@ -137,6 +137,7 @@ export class OrderDetailPage {
   address = deliveryLine;
   total(o: Order): number { return Number(o.total) || 0; }
   subtotal(o: Order): number { return o.subtotal ?? (o.items || []).reduce((t, i) => t + i.price * i.qty, 0); }
+  hasGift(o: Order): boolean { return (o.items || []).some((i) => i.isGift); }
   firstName(o: Order): string { return (o.customer?.name || '').split(' ')[0] || 'customer'; }
   stageIndex(o: Order): number { return Math.max(0, FULFIL_STAGES.indexOf((o.stage || 'placed') as FulfilStage)); }
 

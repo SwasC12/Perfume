@@ -1,0 +1,25 @@
+.summary {
+  display: flex; flex-wrap: wrap; gap: 12px 28px; padding: 14px 16px; margin-bottom: 4px;
+}
+.sum-item { display: flex; flex-direction: column; gap: 2px; min-width: 120px; max-width: 220px; }
+.sum-val { font-size: 19px; font-weight: 750; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.sum-note { flex-basis: 100%; margin: 0; }
+.sum-empty { display: flex; align-items: center; gap: 8px; margin: 0; }
+.filters {
+  display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  align-items: end; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface);
+}
+.badge-classic {
+  display: inline-block; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  background: var(--surface-3); color: var(--ink-2); letter-spacing: .02em;
+}
+.name-cell { max-width: 220px; }
+.type-cell { gap: 6px; color: var(--ink-2); }
+.reward-cell { max-width: 260px; }
+.applies-cell { max-width: 200px; }
+.dates-cell { max-width: 170px; }
+.actions-cell { white-space: nowrap; }
+.rule-note { display: flex; gap: 6px; align-items: flex-start; margin-top: 8px; }
+.sheet-actions-list { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.sheet-actions-list .list-item { gap: 12px; width: 100%; }
+.text-danger { color: var(--danger); }

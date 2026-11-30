@@ -33,6 +33,14 @@
       }
     }
   </div>
+  @if (tagChips().length) {
+    <div class="chips tag-chips" aria-label="Filter by tag">
+      <span class="tiny muted tag-lbl"><app-icon name="tag" [size]="13" /> Tags</span>
+      @for (t of tagChips(); track t.tag) {
+        <button type="button" class="chip" [class.on]="tag() === t.tag.toLowerCase()" (click)="setTag(t.tag)">{{ t.tag }} <span class="n">{{ t.n }}</span></button>
+      }
+    </div>
+  }
 
   @if (shop.loadingProducts() && !counts().all) {
     <div class="list">

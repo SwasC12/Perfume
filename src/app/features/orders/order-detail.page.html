@@ -60,16 +60,35 @@
               <span class="qty">{{ i.qty }}×</span>
               <div class="li-main">
                 <span class="li-title">{{ i.name }}</span>
-                <span class="li-sub">{{ i.size || '—' }}@if (i.isGift) { · <span class="text-ok">Gift</span>} · {{ i.price | currency:'ZAR':'symbol-narrow':'1.0-2' }} each</span>
+                <span class="li-sub">{{ i.size || '—' }}@if (i.isGift) { · <span class="text-ok">Free gift</span>}@if (!(i.isGift && !i.price)) { · {{ i.price | currency:'ZAR':'symbol-narrow':'1.0-2' }} each }</span>
+                @if (i.discount) { <span class="li-sub text-ok">Promotion saving −{{ i.discount | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span> }
               </div>
-              <span class="num bold">{{ i.price * i.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+              @if (i.isGift && !i.price) {
+                <span class="num bold text-ok">Free</span>
+              } @else {
+                <span class="num bold">{{ i.price * i.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+              }
             </div>
           }
         </div>
         <div class="card-body">
           <div class="totals">
             <div><span class="muted">Subtotal</span><span class="num">{{ subtotal(o) | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
-            @if (o.discountAmount) {
+            @if (o.promotions?.length) {
+              @for (pr of o.promotions; track pr.id) {
+                <div>
+                  <span class="muted"><a [routerLink]="['/promotions', pr.id, 'redemptions']">{{ pr.name }}</a>{{ pr.code && pr.code !== pr.name ? ' (' + pr.code + ')' : '' }}@if (pr.overLimit) { · <span class="text-warn">over its limit (offline sale)</span>}</span>
+                  @if (pr.amount) {
+                    <span class="num text-ok">−{{ pr.amount | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+                  } @else {
+                    <span class="text-ok">{{ hasGift(o) ? 'Free gift' : pr.deliveryWaived ? 'Free delivery' : 'Applied' }}</span>
+                  }
+                </div>
+                @if (pr.deliveryWaived) {
+                  <div><span class="muted">Delivery waived by the promotion</span><span class="num muted">{{ pr.deliveryWaived | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+                }
+              }
+            } @else if (o.discountAmount) {
               <div><span class="muted">Discount{{ o.discountCode ? ' (' + o.discountCode + ')' : '' }}</span><span class="num text-ok">−{{ o.discountAmount | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
             }
             @if (o.channel !== 'pos') {

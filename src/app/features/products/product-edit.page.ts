@@ -7,6 +7,7 @@ import { UiService } from '../../core/ui.service';
 import { ScanService } from '../../core/scan.service';
 import { IconComponent } from '../../icon.component';
 import { LoaderComponent } from '../../shared/loader.component';
+import { TagInputComponent, cleanTags, tagCatalogue } from '../../shared/tag-input.component';
 import { imageFromFile } from '../../cloudinary';
 import { PRODUCT_SIZE_KEYS, PRODUCT_SIZE_LABELS, Product, ProductSize, ProductSizeKey } from '../../models';
 import {
@@ -39,6 +40,7 @@ interface ProductForm {
   gallery: string[];
   category: string;
   gender: string;
+  tags: string[];
   inspiredBy: string;
   barcode: string;
   notesTop: string;
@@ -64,7 +66,7 @@ function hasSizes(p: Product): boolean {
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent, LoaderComponent],
+  imports: [FormsModule, RouterLink, IconComponent, LoaderComponent, TagInputComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product-edit.page.html',
   styleUrl: './product-edit.page.scss',
@@ -118,6 +120,14 @@ export class ProductEditPage {
   /** Existing categories, for suggestions. */
   readonly categories = computed(() =>
     [...new Set(this.shop.products().map((p) => (p.category || '').trim()).filter(Boolean))].sort());
+
+  /** Existing tags across products (one spelling each, most used first), for suggestions. */
+  readonly tagSuggestions = computed(() => tagCatalogue(this.shop.products()).map((t) => t.tag));
+
+  setTags(list: string[]): void {
+    const f = this.form();
+    if (f) { f.tags = list; this.touch(); }
+  }
 
   constructor() {
     // Fill the form once per product (later live updates don't clobber edits).
@@ -289,6 +299,8 @@ export class ProductEditPage {
       gallery: gallery.length ? gallery : undefined,
       category: form.category.trim() || undefined,
       gender: form.gender.trim() || undefined,
+      // Always an array, so clearing all tags also clears them in Firestore.
+      tags: cleanTags(form.tags),
       inspiredBy: form.inspiredBy.trim() || undefined,
       barcode: form.barcode.trim() || undefined,
       notesTop: form.notesTop.trim() || undefined,
@@ -386,7 +398,7 @@ export class ProductEditPage {
         size50: this.emptySizeForm('50ml', false),
         size100: this.emptySizeForm('100ml', false),
       },
-      category: '', gender: '', inspiredBy: '', barcode: '', notesTop: '', notesHeart: '', notesBase: '', longDescription: '',
+      category: '', gender: '', tags: [], inspiredBy: '', barcode: '', notesTop: '', notesHeart: '', notesBase: '', longDescription: '',
     };
   }
 
@@ -422,6 +434,7 @@ export class ProductEditPage {
       gallery: [...(p.gallery ?? [])],
       category: p.category ?? '',
       gender: p.gender ?? '',
+      tags: cleanTags(p.tags),
       inspiredBy: p.inspiredBy ?? '',
       barcode: p.barcode ?? '',
       notesTop: p.notesTop ?? '',
