@@ -9,6 +9,7 @@ import { UiService } from '../../core/ui.service';
 import { IconComponent } from '../../icon.component';
 import { SheetComponent } from '../../shared/sheet.component';
 import { hideBrokenImg, numOrNull } from './personal-util';
+import { LottieComponent } from '../../shared/lottie.component';
 
 interface WishForm {
   name: string;
@@ -22,7 +23,7 @@ const emptyForm = (): WishForm => ({ name: '', price: null, imageUrl: '', permal
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, CurrencyPipe, IconComponent, SheetComponent],
+  imports: [LottieComponent, FormsModule, RouterLink, CurrencyPipe, IconComponent, SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -49,7 +50,7 @@ const emptyForm = (): WishForm => ({ name: '', price: null, imageUrl: '', permal
       @if (filtered().length === 0) {
         <div class="card">
           <div class="empty">
-            <div class="empty-icon"><app-icon name="star" [size]="26" /></div>
+            <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
             <h3>{{ search() ? 'No matches' : 'Wishlist is empty' }}</h3>
             <p>Browse <strong>Buy from Rumi</strong> and tap the star to save fragrances you want. When you get one, move it to My oils.</p>
             @if (!search()) {

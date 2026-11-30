@@ -154,7 +154,7 @@ export class CondRowComponent {
 
   readonly options = computed(() => {
     const cats = new Map<string, string>(), tags = new Map<string, string>(), gens = new Map<string, string>();
-    for (const g of ['men', 'women', 'unisex']) gens.set(g, g);
+    for (const g of ['men', 'women']) gens.set(g, g);
     for (const p of this.shop.products()) {
       if (p.category?.trim()) cats.set(norm(p.category), p.category.trim());
       if (p.gender?.trim()) gens.set(norm(p.gender), norm(p.gender));

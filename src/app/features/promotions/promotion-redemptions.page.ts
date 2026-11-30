@@ -9,10 +9,11 @@ import { Order } from '../../models';
 import { orderDateTime } from '../orders/order-util';
 import { PromoRedemptionsService, RedemptionDoc, orderPromos, statsFor } from './promo-analytics';
 import { STATUS_LABEL, promoStatus, rewardSummary, statusClass } from './promo-util';
+import { LottieComponent } from '../../shared/lottie.component';
 
 @Component({
   standalone: true,
-  imports: [RouterLink, CurrencyPipe, IconComponent, LoaderComponent],
+  imports: [LottieComponent, RouterLink, CurrencyPipe, IconComponent, LoaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .stats { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -42,7 +43,7 @@ import { STATUS_LABEL, promoStatus, rewardSummary, statusClass } from './promo-u
     <kf-loader label="Loading orders…" />
   } @else if (!s().orderCount) {
     <div class="card"><div class="empty">
-      <span class="empty-icon"><app-icon name="chart" [size]="24" /></span>
+      <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
       <h3>No redemptions yet</h3>
       <p>No paid order has used it so far.@if (s().pendingCount) { {{ s().pendingCount }} order{{ s().pendingCount === 1 ? ' is' : 's are' }} awaiting payment. }</p>
     </div></div>

@@ -12,6 +12,7 @@ import { UiService } from '../../core/ui.service';
 import { IconComponent } from '../../icon.component';
 import { SheetComponent } from '../../shared/sheet.component';
 import { agoLabel, hideBrokenImg, numOrNull } from './personal-util';
+import { LottieComponent } from '../../shared/lottie.component';
 
 /** "Inspired By Al Kabah" and "Al Kabah" both → "al kabah". */
 function norm(s: string): string { return s.toLowerCase().replace(/^inspireds+bys+/, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
@@ -32,7 +33,7 @@ const PAGE = 60;
 
 @Component({
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, IconComponent, SheetComponent, LoaderComponent],
+  imports: [LottieComponent, FormsModule, CurrencyPipe, IconComponent, SheetComponent, LoaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -91,7 +92,7 @@ const PAGE = 60;
       } @else if (filtered().length === 0) {
         <div class="card">
           <div class="empty">
-            <div class="empty-icon"><app-icon name="bag" [size]="26" /></div>
+            <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
             <h3>{{ search() || inStockOnly() ? 'No matches' : 'Nothing here yet' }}</h3>
             <p>Tap <strong>Sync from Rumi</strong> to pull the live catalogue, or add an item manually.</p>
             <button class="btn btn-primary" (click)="sync()" [disabled]="svc.loading()"><app-icon name="refresh" [size]="16" /> Sync from Rumi</button>

@@ -10,6 +10,7 @@ import { LoaderComponent } from '../../shared/loader.component';
 import { TagInputComponent, cleanTags, tagCatalogue } from '../../shared/tag-input.component';
 import { imageFromFile } from '../../cloudinary';
 import { PRODUCT_SIZE_KEYS, PRODUCT_SIZE_LABELS, Product, ProductSize, ProductSizeKey } from '../../models';
+import { LottieComponent } from '../../shared/lottie.component';
 import {
   hideBrokenImg, isDataUrl, isSellable, loadBulkPrices, marginLabel, notifyPendingRestock, numOrNull, pendingRestockCount,
 } from './product-util';
@@ -66,7 +67,7 @@ function hasSizes(p: Product): boolean {
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent, LoaderComponent, TagInputComponent],
+  imports: [LottieComponent, FormsModule, RouterLink, IconComponent, LoaderComponent, TagInputComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product-edit.page.html',
   styleUrl: './product-edit.page.scss',
@@ -81,7 +82,7 @@ export class ProductEditPage {
   private readonly router = inject(Router);
 
   readonly sizeRows = PRODUCT_SIZE_KEYS.map((key) => ({ key, label: PRODUCT_SIZE_LABELS[key], required: false }));
-  readonly genders = ['Men', 'Women', 'Unisex'];
+  readonly genders = ['Men', 'Women'];
   readonly marginLabel = marginLabel;
   readonly isDataUrl = isDataUrl;
   readonly hideImg = hideBrokenImg;

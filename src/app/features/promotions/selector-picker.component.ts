@@ -7,7 +7,7 @@ import { SelectorForm } from './promo-util';
 
 type ListKey = 'categories' | 'genders' | 'tags' | 'sizeKeys';
 
-const STD_GENDERS = ['men', 'women', 'unisex'];
+const STD_GENDERS = ['men', 'women'];
 const norm = (s: unknown) => String(s ?? '').trim().toLowerCase();
 
 /**

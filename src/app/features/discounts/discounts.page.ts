@@ -9,6 +9,7 @@ import { SheetComponent } from '../../shared/sheet.component';
 import { IconComponent } from '../../icon.component';
 import { describeDiscount, discountStatus, discountSummary, DiscountStatus, fmtDay, hasTargeting } from '../../discount-util';
 import { Discount, DiscountScope, Product, ProductSizeKey } from '../../models';
+import { LottieComponent } from '../../shared/lottie.component';
 
 /** The plain-language "type" picked up front; each maps onto the shared engine. */
 type Preset = 'pct_order' | 'fixed_order' | 'free_delivery' | 'bxgy' | 'multibuy' | 'pct_selected' | 'per_item';
@@ -64,7 +65,7 @@ function presetOf(d: Discount): Preset {
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, NgTemplateOutlet, IconComponent, SheetComponent],
+  imports: [LottieComponent, FormsModule, RouterLink, NgTemplateOutlet, IconComponent, SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .types { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
@@ -126,7 +127,7 @@ function presetOf(d: Discount): Preset {
     </div>
   } @else {
     <div class="empty">
-      <div class="empty-icon"><app-icon name="percent" [size]="24" /></div>
+      <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
       <h3>No discount codes yet</h3>
       <p>Create a code for the shop, the market till, or both.</p>
       <button class="btn btn-primary" (click)="openNew()"><app-icon name="plus" [size]="16" /> New code</button>
@@ -159,7 +160,6 @@ function presetOf(d: Discount): Preset {
         <option value="">Any</option>
         <option value="men">Men</option>
         <option value="women">Women</option>
-        <option value="unisex">Unisex</option>
       </select>
     </div>
     <div class="field">

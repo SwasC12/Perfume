@@ -5,6 +5,7 @@ import { ShopAdminService } from '../../shop-admin.service';
 import { UiService } from '../../core/ui.service';
 import { IconComponent } from '../../icon.component';
 import { EXPENSE_CATEGORIES, Expense, Order, Product } from '../../models';
+import { LottieComponent } from '../../shared/lottie.component';
 
 type Tab = 'month' | 'cashup' | 'expenses';
 
@@ -28,7 +29,7 @@ function numOrNull(v: unknown): number | null {
 
 @Component({
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, IconComponent],
+  imports: [LottieComponent, FormsModule, CurrencyPipe, DatePipe, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .head-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -148,7 +149,7 @@ function numOrNull(v: unknown): number | null {
         </div>
       } @else {
         <div class="empty">
-          <div class="empty-icon"><app-icon name="wallet" [size]="24" /></div>
+          <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
           <h3>No till sales</h3>
           <p>Nothing was sold at the till on this day.</p>
         </div>

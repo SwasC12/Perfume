@@ -82,11 +82,11 @@ export class ImagesPage {
 
   readonly groups: { label: string; slots: { key: SlotKey; label: string; gender: string; size: string }[] }[] = [
     {
-      label: 'Men / Unisex',
+      label: 'Men',
       slots: [
-        { key: 'men30', label: 'Men / Unisex — 30ml', gender: 'Men', size: '30ml' },
-        { key: 'men50', label: 'Men / Unisex — 50ml', gender: 'Men', size: '50ml' },
-        { key: 'men100', label: 'Men / Unisex — 100ml', gender: 'Men', size: '100ml' },
+        { key: 'men30', label: 'Men — 30ml', gender: 'Men', size: '30ml' },
+        { key: 'men50', label: 'Men — 50ml', gender: 'Men', size: '50ml' },
+        { key: 'men100', label: 'Men — 100ml', gender: 'Men', size: '100ml' },
       ],
     },
     {

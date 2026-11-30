@@ -12,6 +12,7 @@ import { ApplyTo, Condition, ConditionField } from '../../promotions/engine';
 import { SelectorPickerComponent } from './selector-picker.component';
 import { CondGroupComponent } from './cond-builder.component';
 import { CartSimulatorComponent } from './cart-simulator.component';
+import { LottieComponent } from '../../shared/lottie.component';
 import {
   GiftRow, PROMO_TYPES, PromoForm, PromoType, STATUS_LABEL, WEEKDAYS, WEEK_ORDER, buildPromotion, countConditions, customerDirectory,
   duplicateForm, emptyForm, emptySelector, formFromPromotion, giftFor, limitApplies, promoSentence, promoStatus, rewardSummary,
@@ -22,7 +23,7 @@ type Section = 'basics' | 'mech' | 'elig' | 'cond' | 'limits' | 'priority';
 
 @Component({
   standalone: true,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, IconComponent, LoaderComponent, SelectorPickerComponent, CondGroupComponent, CartSimulatorComponent],
+  imports: [LottieComponent, FormsModule, NgTemplateOutlet, RouterLink, IconComponent, LoaderComponent, SelectorPickerComponent, CondGroupComponent, CartSimulatorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './promotion-edit.page.html',
   styleUrl: './promotion-edit.page.scss',

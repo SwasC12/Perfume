@@ -11,7 +11,7 @@
 
   @if (notFound()) {
     <div class="empty">
-      <div class="empty-icon"><app-icon name="package" [size]="24" /></div>
+      <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
       <h3>Product not found</h3>
       <p>It may have been deleted.</p>
       <a class="btn" routerLink="/products">Back to products</a>
@@ -227,6 +227,9 @@
           <datalist id="pe-cat-list">
             @for (c of categories(); track c) { <option [value]="c"></option> }
           </datalist>
+          @if (f.category && f.category.toLowerCase().includes('french')) {
+            <span class="hint text-warn">"{{ f.category }}" isn't a category the shop uses — clear it and set the gender to Men or Women.</span>
+          }
         </div>
         <div class="field">
           <label for="pe-tags">Tags</label>
@@ -234,10 +237,7 @@
           <span class="hint">Used for POS filters and promotions (e.g. Bestseller, Oud, Gift set).</span>
         </div>
         @if (f.gender && !genders.includes(f.gender)) {
-          <div class="field">
-            <label for="pe-gen">Gender</label>
-            <input id="pe-gen" type="text" [(ngModel)]="f.gender" />
-          </div>
+          <p class="notice warn">This product's gender is "{{ f.gender }}". The shop only shows Men and Women — pick one at the top.</p>
         }
         <label class="switch"><input type="checkbox" [(ngModel)]="f.active" /><span></span> Show on shop</label>
         <label class="switch"><input type="checkbox" [(ngModel)]="f.featured" /><span></span> Featured on the home page</label>

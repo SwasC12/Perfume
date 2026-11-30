@@ -5,10 +5,11 @@ import { ShopAdminService } from '../../shop-admin.service';
 import { UiService } from '../../core/ui.service';
 import { IconComponent } from '../../icon.component';
 import { Review } from '../../models';
+import { LottieComponent } from '../../shared/lottie.component';
 
 @Component({
   standalone: true,
-  imports: [IconComponent, DatePipe, RouterLink],
+  imports: [LottieComponent, IconComponent, DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page narrow">
@@ -30,7 +31,7 @@ import { Review } from '../../models';
 
       @if (!list().length) {
         <div class="empty">
-          <div class="empty-icon"><app-icon name="star" [size]="24" /></div>
+          <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
           <h3>{{ view() === 'pending' ? 'No reviews waiting' : 'No approved reviews yet' }}</h3>
           <p>{{ view() === 'pending' ? 'New reviews from shoppers land here first.' : 'Approve pending reviews to show them on the shop.' }}</p>
         </div>

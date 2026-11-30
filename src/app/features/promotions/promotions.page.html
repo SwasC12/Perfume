@@ -29,7 +29,7 @@
     <kf-loader label="Loading promotions…" />
   } @else if (!rows().length) {
     <div class="empty">
-      <div class="empty-icon"><app-icon name="percent" [size]="24" /></div>
+      <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
       <h3>No promotions yet</h3>
       <p>Create an automatic offer or a coupon code for the shop, the till, or both.</p>
       <a class="btn btn-primary" routerLink="/promotions/new"><app-icon name="plus" [size]="16" /> New promotion</a>

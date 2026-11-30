@@ -13,6 +13,7 @@ import {
   PROMO_TYPES, PromoType, STATUS_LABEL, appliesTo, formFromPromotion, validateForm, channelLabel, datesLabel, promoStatus, rewardSummary, statusClass, typeInfo, typeOf,
 } from './promo-util';
 import { overallStats } from './promo-analytics';
+import { LottieComponent } from '../../shared/lottie.component';
 
 interface Row {
   p: Promotion;
@@ -36,7 +37,7 @@ const STATUS_ORDER: PromoStatus[] = ['active', 'scheduled', 'draft', 'paused', '
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, CurrencyPipe, DecimalPipe, IconComponent, SheetComponent, LoaderComponent],
+  imports: [LottieComponent, FormsModule, RouterLink, CurrencyPipe, DecimalPipe, IconComponent, SheetComponent, LoaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './promotions.page.html',
   styleUrl: './promotions.page.scss',

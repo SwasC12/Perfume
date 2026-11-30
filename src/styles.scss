@@ -420,3 +420,42 @@ html.kf-native-scan body * { visibility: hidden !important; }
 html.kf-native-scan app-scanner, html.kf-native-scan app-scanner * { visibility: visible !important; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ===================================================================== motion
+   Calm, quick, and only transform/opacity (GPU). All of it switches off with
+   the system "reduce motion" setting (rule at the end of this section). */
+.page { animation: kfPageIn .28s var(--ease) both; }
+@keyframes kfPageIn { from { opacity: 0; transform: translateY(8px); } }
+
+.list > .list-item, .grid > .card, .grid-2 > .card, .grid-3 > .card, .grid-4 > .card {
+  animation: kfItemIn .32s var(--ease) both;
+}
+.list > .list-item:nth-child(2), .grid > .card:nth-child(2), .grid-4 > .card:nth-child(2) { animation-delay: .02s; }
+.list > .list-item:nth-child(3), .grid > .card:nth-child(3), .grid-4 > .card:nth-child(3) { animation-delay: .04s; }
+.list > .list-item:nth-child(4), .grid > .card:nth-child(4), .grid-4 > .card:nth-child(4) { animation-delay: .06s; }
+.list > .list-item:nth-child(5), .grid > .card:nth-child(5) { animation-delay: .08s; }
+.list > .list-item:nth-child(n+6), .grid > .card:nth-child(n+6) { animation-delay: .1s; }
+@keyframes kfItemIn { from { opacity: 0; transform: translateY(6px); } }
+
+@media (hover: hover) {
+  a.card, button.card, .card.stat { transition: transform .18s var(--ease), box-shadow .18s var(--ease), border-color .18s; }
+  a.card:hover, button.card:hover, .card.stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
+}
+.chip, .seg > button { transition: background-color .15s, color .15s, border-color .15s, transform .08s; }
+.chip:active, .seg > button:active { transform: scale(.96); }
+.badge.alert { animation: kfBadgePop .4s var(--ease); }
+@keyframes kfBadgePop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } }
+
+/* Lottie empty states */
+.empty .empty-anim { margin-bottom: -6px; }
+
+/* Screen-to-screen transitions (View Transitions API; ignored where unsupported). */
+::view-transition-old(root) { animation: kfVtOut .16s ease-in both; }
+::view-transition-new(root) { animation: kfVtIn .24s var(--ease) both; }
+@keyframes kfVtOut { to { opacity: 0; } }
+@keyframes kfVtIn { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .page, .list > .list-item, .grid > .card, .grid-2 > .card, .grid-3 > .card, .grid-4 > .card { animation: none !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+}

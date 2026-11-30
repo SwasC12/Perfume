@@ -9,12 +9,13 @@ import { Order, OrderStatus } from '../../models';
 import { DocKind } from '../../order-docs';
 import { ORDER_STATUSES, deliveryLine, itemCount, timeAgo } from './order-util';
 import { runDocs } from './doc-actions';
+import { LottieComponent } from '../../shared/lottie.component';
 
 type Filter = 'all' | OrderStatus;
 
 @Component({
   standalone: true,
-  imports: [RouterLink, CurrencyPipe, NgTemplateOutlet, IconComponent],
+  imports: [LottieComponent, RouterLink, CurrencyPipe, NgTemplateOutlet, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
 <div class="page">
@@ -59,7 +60,7 @@ type Filter = 'all' | OrderStatus;
   } @else if (filtered().length === 0) {
     <div class="card">
       <div class="empty">
-        <span class="empty-icon"><app-icon name="receipt" [size]="24" /></span>
+        <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
         <h3>No orders</h3>
         <p>{{ search() ? 'Nothing matches your search.' : filter() === 'all' ? 'Orders placed on your shop will appear here in real time.' : 'No ' + filter() + ' orders.' }}</p>
       </div>

@@ -81,7 +81,7 @@
       <kf-loader label="Loading products…" />
     } @else if (!filtered().length) {
       <div class="empty">
-        <div class="empty-icon"><app-icon name="package" [size]="24" /></div>
+        <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
         <h3>No products</h3>
         <p>{{ search() ? 'Nothing matches “' + search() + '”.' : filtering() ? 'Nothing in this filter.' : 'Add products first.' }}</p>
         @if (filtering()) { <button type="button" class="btn" (click)="clearFilters()">Show all</button> }
@@ -301,7 +301,7 @@
 @if (done(); as d) {
   <div class="done" role="dialog" aria-modal="true" aria-label="Sale complete">
     <div class="done-body">
-      <span class="done-tick"><app-icon name="check" [size]="48" /></span>
+      <kf-lottie class="done-anim" name="success" [size]="132" />
       <h2>Sale complete</h2>
       <strong class="done-total num">{{ d.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</strong>
       <span class="muted">{{ d.items }} item{{ d.items === 1 ? '' : 's' }}{{ d.gifts ? ' + ' + d.gifts + ' free gift' + (d.gifts === 1 ? '' : 's') : '' }} · {{ d.method === 'cash' ? 'Cash' : 'Card' }}{{ d.customer ? ' · ' + d.customer : '' }}</span>

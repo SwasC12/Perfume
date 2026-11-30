@@ -196,7 +196,7 @@ export interface Discount {
   startsAt?: number | null; // not valid before this (epoch ms)
   freeDelivery?: boolean; // online delivery fee becomes 0 (no effect at the till)
   productIds?: string[] | null; // only these products count
-  gender?: string | null; // only this Product.gender (men | women | unisex, any case)
+  gender?: string | null; // only this Product.gender (men | women, any case)
   category?: string | null; // only this Product.category (any case)
   sizeKeys?: string[] | null; // only these sizes (size30 | size50 | size100)
   minQty?: number | null; // minimum number of (qualifying) items

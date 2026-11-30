@@ -3,7 +3,7 @@
   <div class="scrim" (click)="menuOpen.set(false)"></div>
   <aside class="side" aria-label="Main menu">
     <div class="side-brand">
-      <span class="logo"><app-icon name="droplet" [size]="18" /></span>
+      <img class="logo" src="icon-192.png" alt="" width="34" height="34" />
       <div class="brand-txt"><strong>Kaua Tracker</strong><small>{{ isAdmin() ? 'Shop admin' : 'Personal' }}</small></div>
       <button class="btn btn-ghost btn-icon btn-sm side-close" (click)="menuOpen.set(false)" aria-label="Close menu"><app-icon name="x" [size]="18" /></button>
     </div>

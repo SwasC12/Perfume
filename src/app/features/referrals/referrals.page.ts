@@ -3,13 +3,14 @@ import { ShopAdminService } from '../../shop-admin.service';
 import { IconComponent } from '../../icon.component';
 import { Referral } from '../../models';
 import { isSold } from '../orders/order-util';
+import { LottieComponent } from '../../shared/lottie.component';
 
 /** Paid referrals needed for one free 30 ml. */
 const GOAL = 3;
 
 @Component({
   standalone: true,
-  imports: [IconComponent],
+  imports: [LottieComponent, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
 <div class="page">
@@ -28,7 +29,7 @@ const GOAL = 3;
   @if (shop.referrals().length === 0) {
     <div class="card">
       <div class="empty">
-        <span class="empty-icon"><app-icon name="user" [size]="24" /></span>
+        <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
         <h3>No referral codes yet</h3>
         <p>They appear here as soon as a customer with a paid order opens their account page.</p>
       </div>

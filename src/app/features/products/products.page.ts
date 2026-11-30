@@ -12,11 +12,12 @@ import { cleanTags, tagCatalogue } from '../../shared/tag-input.component';
 import { STARTER_CATALOGUE } from '../../starter-catalogue';
 import { isCustomImage, productImage } from '../../product-image';
 import { Product, fromPrice, sizeOptions } from '../../models';
+import { LottieComponent } from '../../shared/lottie.component';
 import {
   LOW_STOCK, hideBrokenImg, notifyPendingRestock, numOrNull, pendingRestockCount, productInStock, trackedStock,
 } from './product-util';
 
-type Filter = 'all' | 'low' | 'out' | 'hidden' | 'waiting';
+type Filter = 'all' | 'low' | 'out' | 'hidden' | 'waiting' | 'gender';
 type BulkKey = 'size30' | 'size50' | 'size100';
 
 interface Row {
@@ -36,7 +37,7 @@ interface Row {
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, CurrencyPipe, IconComponent, SheetComponent],
+  imports: [LottieComponent, FormsModule, RouterLink, CurrencyPipe, IconComponent, SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './products.page.html',
   styleUrl: './products.page.scss',
@@ -91,6 +92,8 @@ export class ProductsPage {
       out: r.filter((x) => !x.inStock).length,
       hidden: r.filter((x) => !x.p.active).length,
       waiting: r.filter((x) => x.waiting > 0).length,
+      // The shop sells Men / Women only: anything else needs fixing.
+      gender: r.filter((x) => (x.p.gender !== 'Men' && x.p.gender !== 'Women') || /french/i.test(String(x.p.category || ''))).length,
     };
   });
 
@@ -104,6 +107,7 @@ export class ProductsPage {
       if (f === 'out' && x.inStock) return false;
       if (f === 'hidden' && x.p.active) return false;
       if (f === 'waiting' && !x.waiting) return false;
+      if (f === 'gender' && !((x.p.gender !== 'Men' && x.p.gender !== 'Women') || /french/i.test(String(x.p.category || '')))) return false;
       return !q || x.hay.includes(q);
     });
   });
@@ -115,6 +119,7 @@ export class ProductsPage {
     { key: 'out', label: 'Out of stock' },
     { key: 'hidden', label: 'Hidden' },
     { key: 'waiting', label: 'Waiting' },
+    { key: 'gender', label: 'Needs gender' },
   ];
 
   setFilter(f: Filter): void { this.filter.set(f); this.limit.set(100); }

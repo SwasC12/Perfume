@@ -6,13 +6,14 @@ import { IconComponent } from '../../icon.component';
 import { SheetComponent } from '../../shared/sheet.component';
 import { CustomerProfile, Order } from '../../models';
 import { addressText, initials, orderDate } from '../orders/order-util';
+import { LottieComponent } from '../../shared/lottie.component';
 
 type CustomerRow = CustomerProfile & { orders: number; spent: number };
 type Sort = 'spent' | 'orders' | 'name';
 
 @Component({
   standalone: true,
-  imports: [RouterLink, CurrencyPipe, IconComponent, SheetComponent],
+  imports: [LottieComponent, RouterLink, CurrencyPipe, IconComponent, SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
 <div class="page">
@@ -26,7 +27,7 @@ type Sort = 'spent' | 'orders' | 'name';
   @if (stats().length === 0) {
     <div class="card">
       <div class="empty">
-        <span class="empty-icon"><app-icon name="users" [size]="24" /></span>
+        <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
         <h3>No registered customers yet</h3>
         <p>Customers who create an account on the shop appear here.</p>
       </div>

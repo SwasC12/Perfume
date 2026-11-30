@@ -252,6 +252,7 @@ kbd, .kbd {
   padding: calc(var(--safe-t) + 24px) var(--page-pad) calc(var(--safe-b) + 20px); animation: doneIn .2s var(--ease);
 }
 .done-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.done-anim { margin: -12px 0 -8px; }
 .done-tick { width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-soft); color: var(--ok); animation: pop .35s var(--ease); }
 .done h2 { font-size: 22px; font-weight: 750; }
 .done-total { font-size: 40px; font-weight: 800; letter-spacing: -.02em; }

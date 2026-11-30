@@ -6,6 +6,7 @@ import { UiService } from '../../core/ui.service';
 import { IconComponent } from '../../icon.component';
 import { SheetComponent } from '../../shared/sheet.component';
 import { hideBrokenImg, numOrNull } from './personal-util';
+import { LottieComponent } from '../../shared/lottie.component';
 
 interface OilForm {
   name: string;
@@ -20,7 +21,7 @@ const emptyForm = (): OilForm => ({ name: '', imageUrl: '', amountMl: null, capa
 
 @Component({
   standalone: true,
-  imports: [FormsModule, IconComponent, SheetComponent],
+  imports: [LottieComponent, FormsModule, IconComponent, SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -55,7 +56,7 @@ const emptyForm = (): OilForm => ({ name: '', imageUrl: '', amountMl: null, capa
       @if (filtered().length === 0) {
         <div class="card">
           <div class="empty">
-            <div class="empty-icon"><app-icon name="droplet" [size]="26" /></div>
+            <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
             <h3>{{ search() || lowOnly() ? 'No matches' : 'No oils yet' }}</h3>
             <p>{{ search() || lowOnly() ? 'Try a different search.' : 'Add the oils you currently have to start tracking what\\'s left.' }}</p>
             @if (!search() && !lowOnly()) {

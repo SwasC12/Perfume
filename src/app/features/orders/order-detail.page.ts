@@ -15,6 +15,7 @@ import {
 } from '../../order-docs';
 import { ORDER_STATUSES, deliveryLine, itemCount, orderDateTime, orderFlags, paymentText } from './order-util';
 import { runDocs } from './doc-actions';
+import { LottieComponent } from '../../shared/lottie.component';
 
 type NextAction =
   | { label: string; kind: 'status'; status: OrderStatus }
@@ -22,7 +23,7 @@ type NextAction =
 
 @Component({
   standalone: true,
-  imports: [RouterLink, CurrencyPipe, FormsModule, IconComponent, SheetComponent],
+  imports: [LottieComponent, RouterLink, CurrencyPipe, FormsModule, IconComponent, SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-detail.page.html',
   styleUrl: './order-detail.page.scss',

@@ -33,6 +33,12 @@
       }
     }
   </div>
+  @if (counts().gender && filter() !== 'gender') {
+    <button type="button" class="notice warn needs-gender" (click)="setFilter('gender')">
+      <app-icon name="alert" [size]="16" />
+      <span>{{ counts().gender }} product{{ counts().gender === 1 ? '' : 's' }} need Men or Women set (the shop only shows those two). Tap to fix.</span>
+    </button>
+  }
   @if (tagChips().length) {
     <div class="chips tag-chips" aria-label="Filter by tag">
       <span class="tiny muted tag-lbl"><app-icon name="tag" [size]="13" /> Tags</span>
@@ -50,7 +56,7 @@
     </div>
   } @else if (!filtered().length) {
     <div class="empty">
-      <div class="empty-icon"><app-icon name="package" [size]="24" /></div>
+      <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
       <h3>{{ counts().all ? 'No matches' : 'No products yet' }}</h3>
       <p>{{ counts().all ? 'Try another search or filter.' : 'Add the fragrances you sell — they appear on your shop instantly.' }}</p>
       @if (!counts().all) {

@@ -21,6 +21,7 @@ import { LOW_STOCK } from '../products/product-util';
 import { PosQueueService, PosSale, RecordResult } from './pos-queue.service';
 import { CustomerPickerComponent } from './customer-picker.component';
 import { PosCustomer, ago, prettyPhone } from './pos-customers';
+import { LottieComponent } from '../../shared/lottie.component';
 
 interface PosLine { product: Product; sizeKey?: ProductSizeKey; qty: number; }
 type PayMethod = 'cash' | 'card';
@@ -87,7 +88,7 @@ interface DoneSale {
 const PAGE = 120;
 /** Body class while the till is open: hides the shell's bottom tab bar on phones. */
 const BODY_CLASS = 'kf-pos-till';
-const GENDERS = ['Men', 'Women', 'Unisex'];
+const GENDERS = ['Men', 'Women'];
 const PARK_KEY = 'kf_pos_parked';
 
 function loadParked(): ParkedSale[] {
@@ -99,7 +100,7 @@ function loadParked(): ParkedSale[] {
 
 @Component({
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, NgTemplateOutlet, IconComponent, SheetComponent, LoaderComponent, CustomerPickerComponent],
+  imports: [LottieComponent, FormsModule, CurrencyPipe, NgTemplateOutlet, IconComponent, SheetComponent, LoaderComponent, CustomerPickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'onKey($event)' },
   templateUrl: './pos.page.html',
