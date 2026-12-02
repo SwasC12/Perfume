@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, input, output } from '@angular/core';
 import { UiService } from '../core/ui.service';
+import { SoundManager } from '../sound/sound-manager';
 import { IconComponent } from '../icon.component';
 
 /**
@@ -81,6 +82,7 @@ export class SheetComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.unregister = this.ui.pushOverlay(() => this.closed.emit());
+    SoundManager.play('open');
     if (SheetComponent.openCount++ === 0) document.body.style.overflow = 'hidden';
   }
 

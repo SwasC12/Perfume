@@ -111,7 +111,7 @@ export class LongPressDirective implements OnDestroy {
   private fire(ev: Event): void {
     this.cancel();
     this.fired = true;
-    SoundManager.vibrate('button');
+    SoundManager.feedback('select');
     this.longpress.emit(ev);
   }
 

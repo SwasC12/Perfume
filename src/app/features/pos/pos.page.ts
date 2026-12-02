@@ -396,6 +396,7 @@ export class PosPage implements OnInit, OnDestroy {
         ? list.map((l) => (l === ex ? { ...l, qty: l.qty + 1 } : l))
         : [...list, { product: p, sizeKey, qty: 1 }];
     });
+    SoundManager.feedback('add');
     this.flash.set(p.id);
     clearTimeout(this.flashTimer);
     this.flashTimer = setTimeout(() => this.flash.set(null), 350);
@@ -403,10 +404,12 @@ export class PosPage implements OnInit, OnDestroy {
 
   setQty(l: PosLine, qty: number): void {
     if (qty <= 0) { this.removeLine(l); return; }
+    SoundManager.feedback(qty > l.qty ? 'add' : 'remove');
     this.cart.update((list) => list.map((x) => (x === l ? { ...x, qty } : x)));
   }
 
   removeLine(l: PosLine): void {
+    SoundManager.feedback('remove');
     this.cart.update((list) => list.filter((x) => x !== l));
     if (!this.cart().length && this.sheet() === 'cart') this.sheet.set(null);
   }
@@ -772,7 +775,7 @@ export class PosPage implements OnInit, OnDestroy {
 
   private showDone(d: DoneSale): void {
     this.done.set(d);
-    SoundManager.feedback('orderCompleted');
+    SoundManager.feedback('sale'); // cha-ching
     this.doneUnregister?.();
     this.doneUnregister = this.ui.pushOverlay(() => this.newSale(true));
   }

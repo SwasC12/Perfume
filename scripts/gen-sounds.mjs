@@ -169,3 +169,68 @@ wav('ui_confirm.wav', render(0.16, [
   { at: 0.0, dur: 0.05, f: 2093, gain: 0.45 },
   { at: 0.06, dur: 0.09, f: 2637, gain: 0.45, decay: 0.07 },
 ], 0.6));
+
+// ------------------------------------------------------- everyday actions
+// Softer than the scanner set: these play all day long at the counter, so
+// they are short, warm (bell / sine) and never shrill.
+
+// SALE: a little cash-register "cha-ching" — drawer tick, then two bright bells.
+wav('ui_sale.wav', render(0.7, [
+  { at: 0.0, dur: 0.03, f: 900, gain: 0.35, wave: 'buzz', attack: 0.001, release: 0.01, decay: 0.01 },
+  { at: 0.05, dur: 0.16, f: 2637, gain: 0.5, wave: 'bell', decay: 0.09 },
+  { at: 0.16, dur: 0.5, f: 3520, gain: 0.55, wave: 'bell', decay: 0.22 },
+  { at: 0.16, dur: 0.5, f: 4186, gain: 0.25, wave: 'bell', decay: 0.18 },
+], 0.8));
+
+// ADD: bright little "pop" (item into the ticket).
+wav('ui_add.wav', render(0.09, [
+  { at: 0, dur: 0.07, f: 880, f1: 1480, gain: 0.5, wave: 'sine', attack: 0.002, release: 0.02, decay: 0.05 },
+], 0.55));
+
+// REMOVE: the same pop, falling and quieter.
+wav('ui_remove.wav', render(0.09, [
+  { at: 0, dur: 0.07, f: 1200, f1: 700, gain: 0.45, wave: 'sine', attack: 0.002, release: 0.02, decay: 0.05 },
+], 0.45));
+
+// DELETE: soft two-step down, "gone".
+wav('ui_delete.wav', render(0.3, [
+  { at: 0.0, dur: 0.1, f: 988, f1: 880, gain: 0.45, wave: 'bell', decay: 0.07 },
+  { at: 0.11, dur: 0.18, f: 659, f1: 587, gain: 0.45, wave: 'bell', decay: 0.1 },
+], 0.6));
+
+// SAVED: warm two-note chime, a little fuller than the generic confirm.
+wav('ui_saved.wav', render(0.42, [
+  { at: 0.0, dur: 0.14, f: 1319, gain: 0.45, wave: 'bell', decay: 0.1 },
+  { at: 0.1, dur: 0.3, f: 1976, gain: 0.45, wave: 'bell', decay: 0.16 },
+], 0.6));
+
+// SENT: quick rising whoosh (WhatsApp / share / send quote).
+wav('ui_sent.wav', render(0.22, [
+  { at: 0.0, dur: 0.18, f: 600, f1: 2400, gain: 0.4, wave: 'sine', attack: 0.01, release: 0.05 },
+  { at: 0.12, dur: 0.09, f: 2400, gain: 0.25, wave: 'bell', decay: 0.06 },
+], 0.55));
+
+// SELECT: a light tick (long-press, selecting rows).
+wav('ui_select.wav', render(0.05, [
+  { at: 0, dur: 0.03, f: 1760, gain: 0.4, wave: 'sine', attack: 0.001, release: 0.01, decay: 0.015 },
+], 0.45));
+
+// WARNING: two gentle low notes when a "Delete?" question appears.
+wav('ui_warning.wav', render(0.36, [
+  { at: 0.0, dur: 0.13, f: 740, gain: 0.45, wave: 'bell', decay: 0.1 },
+  { at: 0.15, dur: 0.18, f: 622, gain: 0.45, wave: 'bell', decay: 0.12 },
+], 0.6));
+
+// CELEBRATE: happy four-note run for the big moments (quote → order).
+wav('ui_celebrate.wav', render(0.9, [
+  { at: 0.0, dur: 0.12, f: 1047, gain: 0.4, wave: 'bell', decay: 0.09 },
+  { at: 0.1, dur: 0.12, f: 1319, gain: 0.4, wave: 'bell', decay: 0.09 },
+  { at: 0.2, dur: 0.12, f: 1568, gain: 0.42, wave: 'bell', decay: 0.09 },
+  { at: 0.3, dur: 0.55, f: 2093, gain: 0.5, wave: 'bell', decay: 0.25 },
+  { at: 0.3, dur: 0.55, f: 2637, gain: 0.22, wave: 'bell', decay: 0.2 },
+], 0.75));
+
+// OPEN: barely-there soft rise when a sheet opens.
+wav('ui_open.wav', render(0.08, [
+  { at: 0, dur: 0.07, f: 520, f1: 780, gain: 0.3, wave: 'sine', attack: 0.01, release: 0.03 },
+], 0.3));

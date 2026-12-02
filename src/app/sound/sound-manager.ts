@@ -15,7 +15,18 @@ export type Cue =
   | 'lowStock'
   | 'confirm'
   | 'notify'
-  | 'button';
+  | 'button'
+  // everyday actions (softer, warmer)
+  | 'sale'
+  | 'add'
+  | 'remove'
+  | 'delete'
+  | 'saved'
+  | 'sent'
+  | 'select'
+  | 'warning'
+  | 'celebrate'
+  | 'open';
 
 const FILES: Record<Cue, string> = {
   scanSuccess: 'sounds/scanner_success.wav',
@@ -28,7 +39,20 @@ const FILES: Record<Cue, string> = {
   confirm: 'sounds/ui_confirm.wav',
   notify: 'sounds/notification_general.wav',
   button: 'sounds/button_tap.wav',
+  sale: 'sounds/ui_sale.wav',
+  add: 'sounds/ui_add.wav',
+  remove: 'sounds/ui_remove.wav',
+  delete: 'sounds/ui_delete.wav',
+  saved: 'sounds/ui_saved.wav',
+  sent: 'sounds/ui_sent.wav',
+  select: 'sounds/ui_select.wav',
+  warning: 'sounds/ui_warning.wav',
+  celebrate: 'sounds/ui_celebrate.wav',
+  open: 'sounds/ui_open.wav',
 };
+
+/** Everyday action sounds play a little softer than scanner/notification cues. */
+const SOFT: Cue[] = ['add', 'remove', 'select', 'open', 'delete', 'saved', 'sent', 'warning'];
 
 const VIBRATION: Record<Cue, number | number[]> = {
   scanSuccess: 40,
@@ -41,6 +65,16 @@ const VIBRATION: Record<Cue, number | number[]> = {
   confirm: 15,
   notify: [30, 60, 30],
   button: 10,
+  sale: [40, 40, 80],
+  add: 12,
+  remove: 8,
+  delete: [20, 40, 20],
+  saved: 18,
+  sent: 15,
+  select: 15,
+  warning: [25, 50, 25],
+  celebrate: [30, 40, 30, 40, 90],
+  open: 0,
 };
 
 export type BeepTone = 'classic' | 'high' | 'low' | 'chirp';
@@ -91,6 +125,16 @@ function defaults(): SoundPrefs {
       confirm: true,
       notify: true,
       button: false,
+      sale: true,
+      add: true,
+      remove: true,
+      delete: true,
+      saved: true,
+      sent: true,
+      select: true,
+      warning: true,
+      celebrate: true,
+      open: true,
     },
     vibration: true,
     vibrateScanner: true,
@@ -224,7 +268,7 @@ class SoundManagerImpl {
       src.buffer = buffer;
       // Scanner cues stay loud; notifications sit slightly back so a scan beep
       // is never buried by a chime.
-      const base = cue === 'scanSuccess' || cue === 'scanError' ? 1 : 0.85;
+      const base = cue === 'scanSuccess' || cue === 'scanError' ? 1 : SOFT.includes(cue) ? 0.6 : 0.85;
       gain.gain.value = Math.max(0, Math.min(1, this.prefs.volume)) * base;
       src.connect(gain).connect(ctx.destination);
       src.start();
@@ -240,6 +284,7 @@ class SoundManagerImpl {
     if (isScan && !this.prefs.vibrateScanner) return;
     if (!isScan && !this.prefs.vibrateNotifications) return;
     const pattern = VIBRATION[cue];
+    if (!pattern) return;
     try {
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         navigator.vibrate(pattern as number | number[]);

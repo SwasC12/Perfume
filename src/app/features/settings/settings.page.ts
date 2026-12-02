@@ -222,6 +222,17 @@ export class SettingsPage {
     { key: 'orderCompleted', label: 'Order completed' },
     { key: 'orderDispatched', label: 'Order dispatched' },
     { key: 'lowStock', label: 'Low stock warning' },
+    { key: 'sale', label: 'Sale / payment (cha-ching)' },
+    { key: 'add', label: 'Item added to a sale' },
+    { key: 'remove', label: 'Item removed' },
+    { key: 'delete', label: 'Something deleted' },
+    { key: 'saved', label: 'Saved' },
+    { key: 'sent', label: 'Sent / shared' },
+    { key: 'select', label: 'Long-press select' },
+    { key: 'warning', label: 'Are-you-sure questions' },
+    { key: 'celebrate', label: 'Big moments (quote → order)' },
+    { key: 'open', label: 'Panels opening' },
+    { key: 'notify', label: 'New order / general alerts' },
   ];
 
   constructor() {
