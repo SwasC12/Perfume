@@ -15,6 +15,7 @@ import {
 } from '../../order-docs';
 import { ORDER_STATUSES, deliveryLine, itemCount, orderDateTime, orderFlags, paymentText } from './order-util';
 import { runDocs } from './doc-actions';
+import { applyOrderStatus, statusBlockReason } from './order-status';
 import { LottieComponent } from '../../shared/lottie.component';
 
 type NextAction =
@@ -175,25 +176,15 @@ export class OrderDetailPage {
   /** Same rules as the old order list: safety gate, stock, promo counts, emails. */
   async setOrderStatus(o: Order, status: OrderStatus): Promise<boolean> {
     // Safety gate: never fulfil until every fulfilment step has been worked through.
-    if ((status === 'fulfilled' || status === 'shipped' || status === 'delivered') && o.stage !== 'shipped') {
-      this.ui.toast('Work through all fulfilment steps first', 'info');
+    const blocked = statusBlockReason(o, status);
+    if (blocked) {
+      this.ui.toast(blocked, 'info');
       return false;
     }
     if (this.busy()) return false;
     this.busy.set(true);
     try {
-      await this.shop.setOrderStatus(o, status);
-      if (status === 'paid') {
-        // New orders reserve stock when placed; only legacy orders still need this.
-        if (!o.stockReserved) await this.shop.decrementStockForOrder(o.items);
-        await this.shop.countDiscount(o);
-      }
-      if (status === 'cancelled') {
-        await this.shop.restoreStockForOrder(o);
-        await this.shop.releaseDiscount(o);
-      }
-      if (status === 'shipped') this.email.shipping(o);
-      else if (status === 'paid' || status === 'fulfilled' || status === 'delivered') this.email.status(o, status);
+      await applyOrderStatus(this.shop, this.email, o, status);
       this.ui.toast(`Order marked ${status}`, 'ok');
       return true;
     } catch {

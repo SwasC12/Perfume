@@ -71,8 +71,17 @@
       </div>
     } @else if (!continuous() && !armed()) {
       <div class="scn-msg hint">Hold a volume key or tap to scan</div>
+    } @else if (hunting()) {
+      <div class="scn-hint">{{ huntArm() ? 'Scan the slip you’re looking for' : huntTarget() ? 'Scan slips until it turns up' : 'Set the order to hunt for' }}</div>
     } @else {
       <div class="scn-hint">{{ purpose() === 'tab' ? modeHint() : 'Aim the red line across the code' }}</div>
+    }
+
+    @if (hunting() && huntTarget(); as t) {
+      <div class="scn-hunt-hud" aria-live="polite">
+        <span class="lbl">Hunting {{ t.ref }}</span>
+        <strong>Checked {{ huntChecked() }}</strong>
+      </div>
     }
 
     @if (flash(); as f) { <div class="scn-flash" [class]="'scn-flash ' + f"></div> }
@@ -80,6 +89,50 @@
 
   <!-- ================= Bottom sheet ================= -->
   <section class="scn-sheet">
+    <!-- Lookup › Hunt: one order in a pile of slips -->
+    @if (hunting()) {
+      <div class="scn-hunt">
+        @if (huntTarget(); as t) {
+          <div class="scn-hunt-target">
+            <span class="ico"><app-icon name="target" [size]="22" /></span>
+            <div class="txt">
+              <strong>{{ t.ref }}</strong>
+              <small>
+                @if (t.order) { {{ t.order.customer.name || 'Customer' }} · {{ itemCount(t.order) }} item{{ itemCount(t.order) === 1 ? '' : 's' }} }
+                @else { Not in the loaded orders }
+              </small>
+            </div>
+            <div class="scn-hunt-n" title="Slips checked"><b>{{ huntChecked() }}</b><span>checked</span></div>
+            <button type="button" class="scn-icon-btn" (click)="clearHuntTarget()" aria-label="Stop hunting for this order">
+              <app-icon name="x" [size]="20" />
+            </button>
+          </div>
+          @if (huntLast()) { <p class="scn-hunt-last"><span class="dot"></span>Not it: {{ huntLast() }}</p> }
+        } @else {
+          <div class="scn-session-head">
+            <strong>Hunt for an order</strong>
+            <button type="button" class="scn-link" (click)="stopHunt()">Exit hunt</button>
+          </div>
+          <form class="scn-entry" (submit)="$event.preventDefault(); submitHuntRef()">
+            <input type="text" name="huntRef" [(ngModel)]="huntRef" autocomplete="off" autocapitalize="characters"
+                   enterkeyhint="go" placeholder="Order ref, e.g. KF-ABCDE" />
+            <button type="submit" class="scn-btn primary">Set</button>
+          </form>
+          <div class="scn-row">
+            <button type="button" class="scn-btn grow" (click)="huntPickerOpen.set(true)">
+              <app-icon name="search" [size]="16" /><span>Open orders</span>
+            </button>
+            <button type="button" class="scn-btn grow" [class.armed]="huntArm()" (click)="armHuntFromScan()">
+              <app-icon name="qr" [size]="16" /><span>{{ huntArm() ? 'Waiting for scan…' : 'Set from next scan' }}</span>
+            </button>
+          </div>
+        }
+        @if (huntError()) { <p class="scn-hunt-err">{{ huntError() }}</p> }
+      </div>
+    }
+
+    <!-- while hunting, the hunt panel above is the result -->
+    @if (!hunting() || (!huntTarget() && !huntArm() && result())) {
     @if (result(); as r) {
       <article class="scn-res" [class]="'scn-res ' + r.kind">
         <div class="scn-res-icon">
@@ -120,6 +173,14 @@
           </div>
         </div>
       </div>
+    }
+    }
+
+    @if (purpose() === 'tab' && mode() === 'lookup' && !huntOn()) {
+      <button type="button" class="scn-hunt-start" (click)="startHunt()">
+        <app-icon name="target" [size]="18" />
+        <span><strong>Hunt</strong> · find one order in a pile of slips</span>
+      </button>
     }
 
     <!-- Receive / Count session -->
@@ -194,11 +255,13 @@
       </div>
     }
 
-    <form class="scn-entry" (submit)="$event.preventDefault(); submitManual()">
-      <input type="text" name="manual" [(ngModel)]="manual" autocomplete="off" autocapitalize="characters"
-             enterkeyhint="go" placeholder="Type a code, e.g. KF-ABCDE" />
-      <button type="submit" class="scn-btn">Enter</button>
-    </form>
+    @if (!hunting() || huntTarget()) {
+      <form class="scn-entry" (submit)="$event.preventDefault(); submitManual()">
+        <input type="text" name="manual" [(ngModel)]="manual" autocomplete="off" autocapitalize="characters"
+               enterkeyhint="go" [placeholder]="hunting() ? 'Type a slip code to check' : 'Type a code, e.g. KF-ABCDE'" />
+        <button type="submit" class="scn-btn">Enter</button>
+      </form>
+    }
 
     @if (!continuous()) {
       <button type="button" class="scn-trigger" [class.armed]="armed()" (click)="trigger()">
@@ -257,6 +320,74 @@
             <a class="scn-btn primary" [href]="generated()!" [download]="'kaua-qr-' + (genValue || 'code') + '.png'">Download PNG</a>
           </div>
         }
+      </div>
+    </div>
+  }
+
+  <!-- ================= Hunt: pick the target from open orders ================= -->
+  @if (huntPickerOpen()) {
+    <div class="scn-gen-backdrop fit" (click)="huntPickerOpen.set(false)">
+      <div class="scn-gen scn-pick" (click)="$event.stopPropagation()">
+        <div class="scn-gen-head">
+          <strong>Hunt for which order?</strong>
+          <button type="button" class="scn-icon-btn dark" (click)="huntPickerOpen.set(false)" aria-label="Close"><app-icon name="x" [size]="18" /></button>
+        </div>
+        <div class="scn-entry light">
+          <input type="search" name="huntQuery" [ngModel]="huntQuery()" (ngModelChange)="huntQuery.set($event)" autocomplete="off"
+                 placeholder="Search ref, name, phone…" />
+        </div>
+        <ul class="scn-pick-list">
+          @for (o of huntOpenOrders(); track o.id) {
+            <li><button type="button" (click)="pickHunt(o)">
+              <span class="txt">
+                <strong>{{ o.reference }} <span class="pill" [attr.data-status]="o.status">{{ o.status }}</span></strong>
+                <small>{{ o.customer.name || 'Customer' }} · {{ itemCount(o) }} item{{ itemCount(o) === 1 ? '' : 's' }}</small>
+              </span>
+              <span class="amt">{{ o.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+            </button></li>
+          } @empty {
+            <li class="none">{{ huntQuery() ? 'No open order matches.' : 'No paid or fulfilled orders loaded.' }}</li>
+          }
+        </ul>
+      </div>
+    </div>
+  }
+
+  <!-- ================= Hunt: FOUND ================= -->
+  @if (huntFound(); as f) {
+    <div class="scn-found" role="alertdialog" aria-label="Order found">
+      <div class="scn-found-head">
+        <span class="badge"><app-icon name="check" [size]="34" /></span>
+        <strong class="word">FOUND</strong>
+        <span class="ref">{{ f.reference }}</span>
+        <span class="who">
+          {{ f.customer.name || 'Customer' }}
+          @if (huntKnown(f)) { <span class="pill" [attr.data-status]="f.status">{{ f.status }}</span> }
+        </span>
+        @if (huntChecked()) { <small>after {{ huntChecked() }} slip{{ huntChecked() === 1 ? '' : 's' }} checked</small> }
+      </div>
+
+      @if (f.items.length) {
+        <ul class="scn-found-items">
+          @for (i of f.items.slice(0, 5); track $index) {
+            <li><b>{{ i.qty }}×</b><span>{{ i.name }}{{ i.size ? ' · ' + i.size : '' }}</span></li>
+          }
+          @if (f.items.length > 5) { <li class="more">+ {{ f.items.length - 5 }} more line{{ f.items.length - 5 === 1 ? '' : 's' }}</li> }
+        </ul>
+        <div class="scn-found-total"><span>{{ itemCount(f) }} item{{ itemCount(f) === 1 ? '' : 's' }}</span><strong>{{ f.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</strong></div>
+      } @else {
+        <p class="scn-found-note">This code isn’t in the loaded orders, so there are no details to show.</p>
+      }
+      @if (huntShipped()) { <p class="scn-found-note">Marked shipped.</p> }
+      @if (huntError()) { <p class="scn-found-note">{{ huntError() }}</p> }
+
+      <div class="scn-found-actions">
+        @if (huntKnown(f)) { <button type="button" class="scn-btn" (click)="huntOpen()">Open order</button> }
+        @if (canShip(f)) {
+          <button type="button" class="scn-btn" [disabled]="busy()" (click)="huntShip()">{{ busy() ? 'Saving…' : 'Mark shipped' }}</button>
+        }
+        <button type="button" class="scn-btn next" (click)="huntNext()">Hunt next</button>
+        <button type="button" class="scn-btn" (click)="huntDone()">Done</button>
       </div>
     </div>
   }

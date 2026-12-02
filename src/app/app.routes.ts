@@ -46,6 +46,10 @@ export const routes: Routes = [
   { path: 'images', ...admin, loadComponent: () => import('./features/images/images.page').then((m) => m.ImagesPage) },
 
   { path: 'pos', ...admin, loadComponent: () => import('./features/pos/pos.page').then((m) => m.PosPage) },
+  { path: 'quotes', ...admin, loadComponent: () => import('./features/quotes/quotes.page').then((m) => m.QuotesPage) },
+  { path: 'quotes/new', ...admin, loadComponent: () => import('./features/quotes/quote-edit.page').then((m) => m.QuoteEditPage) },
+  { path: 'quotes/:id/edit', ...admin, loadComponent: () => import('./features/quotes/quote-edit.page').then((m) => m.QuoteEditPage) },
+  { path: 'quotes/:id', ...admin, loadComponent: () => import('./features/quotes/quote-detail.page').then((m) => m.QuoteDetailPage) },
   { path: 'promotions', ...admin, loadComponent: () => import('./features/promotions/promotions.page').then((m) => m.PromotionsPage) },
   { path: 'promotions/new', ...admin, loadComponent: () => import('./features/promotions/promotion-edit.page').then((m) => m.PromotionEditPage) },
   { path: 'promotions/classic', ...admin, loadComponent: () => import('./features/discounts/discounts.page').then((m) => m.DiscountsPage) },

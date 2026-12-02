@@ -11,6 +11,7 @@ export const NAV: NavItem[] = [
   { path: 'dashboard', label: 'Dashboard', icon: 'home', group: 'shop', admin: true },
   { path: 'orders', label: 'Orders', icon: 'receipt', group: 'shop', admin: true },
   { path: 'pos', label: 'Point of sale', icon: 'wallet', group: 'shop', admin: true },
+  { path: 'quotes', label: 'Quotes', icon: 'edit', group: 'shop', admin: true },
   { path: 'scan', label: 'Scanner', icon: 'qr', group: 'shop', admin: true },
   { path: 'display', label: 'Customer display', icon: 'eye', group: 'shop', admin: true },
   { path: 'products', label: 'Products', icon: 'package', group: 'shop', admin: true },
@@ -46,6 +47,7 @@ export function titleFor(url: string): string {
     if (seg[1] === 'classic') return 'Classic codes';
     return seg[2] === 'redemptions' ? 'Redemptions' : 'Edit promotion';
   }
+  if (seg[0] === 'quotes' && seg[1]) return seg[1] === 'new' ? 'New quote' : seg[2] === 'edit' ? 'Edit quote' : 'Quote';
   if (seg[0] === 'login') return 'Sign in';
   if (seg[0] === 'sync') return 'Sync';
   return NAV.find((n) => n.path === seg[0])?.label ?? 'Kaua Tracker';

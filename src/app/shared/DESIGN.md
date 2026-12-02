@@ -89,6 +89,19 @@ then tablet (>=768px) and laptop (>=1200px, permanent sidebar).
 - Text: `muted`, `faint`, `small`, `tiny`, `bold`, `mono`, `num`,
   `text-ok/warn/danger`, `ellipsis`, `center`.
 
+## Multi-select (long press)
+
+- Lists support native-style multi-select: long-press (or right-click) a row
+  to start, taps then toggle rows, Back / Esc / ✕ leaves.
+- Page: `readonly sel = new SelectionModel();` (shared/selection.ts). Row:
+  `[kfSelectRow]="sel" [selectId]="x.id"` (works on `a`, `button`, `div`, `tr`).
+  At the end of `.page`: `<kf-selection-bar [sel]="sel" [allIds]="visibleIds()" [busy]="bulkBusy()">`
+  with `button.sel-act` (+`.danger`) actions inside (shared/selection-bar.component.ts).
+- Only offer actions valid for the selection; destructive ones use
+  `ui.confirm({ danger: true })` and say how many. Bulk writes go through
+  `runEach()` (sequential, progress in the bar), then toast and `sel.clear()`.
+- A plain long press elsewhere: `kfLongPress (longpress)="…"` (shared/long-press.directive.ts).
+
 ## Loading states
 
 - `LoaderComponent` (`<kf-loader>`, shared/loader.component.ts) is the

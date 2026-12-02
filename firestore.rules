@@ -103,6 +103,15 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Quotations from the admin app (become orders once paid) and the counter
+    // that numbers them (Q-0001…). Admin only.
+    match /quotes/{id} {
+      allow read, write: if isAdmin();
+    }
+    match /counters/{id} {
+      allow read, write: if isAdmin();
+    }
+
     // "Notify me when back in stock" requests — anyone can create; only admin reads/manages.
     match /restockRequests/{id} {
       allow create: if request.resource.data.notified == false

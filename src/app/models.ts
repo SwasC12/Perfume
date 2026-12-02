@@ -352,3 +352,71 @@ export interface RumiSyncResponse {
   inStockCount: number;
   fetchedAt: number;
 }
+
+// ---- Quotes (admin: priced like the till, become an order once paid) ----
+
+export type QuoteStatus = 'draft' | 'sent' | 'accepted' | 'paid' | 'converted' | 'expired' | 'cancelled';
+export const QUOTE_STATUSES: QuoteStatus[] = ['draft', 'sent', 'accepted', 'paid', 'converted', 'expired', 'cancelled'];
+
+export interface QuoteCustomer {
+  name: string;
+  phone: string;
+  email: string;
+  uid?: string | null;
+}
+
+/** The promotion the engine applied when the quote was priced (one per sale). */
+export interface QuotePromotion {
+  id: string;
+  name: string;
+  code?: string | null;
+  method: 'coupon' | 'automatic';
+  amount: number;
+  deliveryWaived?: number;
+}
+
+export interface QuoteHistoryEntry {
+  at: number;
+  status: QuoteStatus;
+  note?: string;
+}
+
+export interface Quote {
+  id: string;
+  /** Human number, e.g. Q-0001 (Q-X… when created offline). */
+  number: string;
+  status: QuoteStatus;
+  customer: QuoteCustomer | null;
+  customerKey: string | null;
+  /** Bought lines (price = unit price, discount = promotion saving) + free gift lines (isGift, price 0). */
+  items: OrderItem[];
+  subtotal: number;
+  /** Promotion money off the items. */
+  discount: number;
+  promotion: QuotePromotion | null;
+  /** Coupon code typed on the quote ('' / null = none). */
+  code?: string | null;
+  /** Engine result + promotion definition at pricing time (used to record the redemption on conversion). */
+  promoResult?: unknown;
+  promotionDef?: unknown;
+  deliveryMethod: DeliveryMethod;
+  /** Manual delivery fee (rand) before any promotion waiver. */
+  deliveryFee: number;
+  total: number;
+  /** End of the day the prices are valid until (epoch ms). */
+  validUntil: number;
+  notes?: string;
+  createdAt: number;
+  updatedAt: number;
+  sentAt?: number | null;
+  acceptedAt?: number | null;
+  paidAt?: number | null;
+  /** Card or cash only (no EFT). */
+  paymentMethod?: 'cash' | 'card' | null;
+  /** Set once converted: orders/{orderId}. */
+  orderId?: string | null;
+  orderReference?: string | null;
+  /** Conversion progress (so a retry never decrements stock twice). */
+  stockDone?: boolean;
+  history: QuoteHistoryEntry[];
+}

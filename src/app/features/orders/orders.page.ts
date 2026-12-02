@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ShopAdminService } from '../../shop-admin.service';
+import { EmailService } from '../../email.service';
 import { UiService } from '../../core/ui.service';
 import { ScanService } from '../../core/scan.service';
 import { IconComponent } from '../../icon.component';
@@ -9,13 +10,19 @@ import { Order, OrderStatus } from '../../models';
 import { DocKind } from '../../order-docs';
 import { ORDER_STATUSES, deliveryLine, itemCount, timeAgo } from './order-util';
 import { runDocs } from './doc-actions';
+import { applyOrderStatus, canBulkMark } from './order-status';
 import { LottieComponent } from '../../shared/lottie.component';
+import { SheetComponent } from '../../shared/sheet.component';
+import { LoaderComponent } from '../../shared/loader.component';
+import { SelectRowDirective, SelectionModel, plural, runEach } from '../../shared/selection';
+import { SelectionBarComponent } from '../../shared/selection-bar.component';
 
 type Filter = 'all' | OrderStatus;
+type BulkStatus = 'paid' | 'shipped' | 'delivered';
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, RouterLink, CurrencyPipe, NgTemplateOutlet, IconComponent],
+  imports: [LottieComponent, RouterLink, CurrencyPipe, IconComponent, SheetComponent, LoaderComponent, SelectRowDirective, SelectionBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
 <div class="page">
@@ -26,8 +33,8 @@ type Filter = 'all' | OrderStatus;
     </div>
     <div class="page-actions">
       @if (shop.orders().length) {
-        <button class="btn" [class.btn-soft]="selecting()" (click)="toggleSelecting()">
-          <app-icon name="printer" [size]="16" /> {{ selecting() ? 'Done' : 'Select' }}
+        <button class="btn" [class.btn-soft]="sel.active()" (click)="toggleSelecting()" title="Or long-press an order">
+          <app-icon name="check" [size]="16" /> {{ sel.active() ? 'Done' : 'Select' }}
         </button>
         <button class="btn" (click)="exportCsv()"><app-icon name="download" [size]="16" /> <span class="hide-phone">Export </span>CSV</button>
       }
@@ -66,24 +73,24 @@ type Filter = 'all' | OrderStatus;
       </div>
     </div>
   } @else {
-    @if (selecting()) {
-      <div class="row between small muted">
-        <span>Tap orders to select them for printing.</span>
-        <button class="btn btn-ghost btn-sm" (click)="selectAllVisible()">Select all shown</button>
-      </div>
-    }
     <div class="list">
       @for (o of visible(); track o.id) {
-        @if (selecting()) {
-          <button type="button" class="list-item" [class.selected]="selected().has(o.id)" (click)="toggle(o.id)" [attr.aria-pressed]="selected().has(o.id)">
-            <span class="tick" [class.on]="selected().has(o.id)" aria-hidden="true">@if (selected().has(o.id)) { <app-icon name="check" [size]="14" /> }</span>
-            <ng-container *ngTemplateOutlet="row; context: { $implicit: o }" />
-          </button>
-        } @else {
-          <a class="list-item" [routerLink]="['/orders', o.id]">
-            <ng-container *ngTemplateOutlet="row; context: { $implicit: o }" />
-          </a>
-        }
+        <a class="list-item" [routerLink]="['/orders', o.id]" [kfSelectRow]="sel" [selectId]="o.id">
+          <div class="li-main">
+            <span class="li-title">
+              <span class="mono">{{ o.reference }}</span>
+              <span class="pill" [attr.data-status]="o.status">{{ o.status }}</span>
+              @if (o.channel === 'pos') { <span class="pill plain">POS</span> }
+            </span>
+            <span class="li-sub">
+              {{ who(o) }} · {{ items(o) }} item{{ items(o) === 1 ? '' : 's' }}@if (o.stage && o.stage !== 'placed' && o.status === 'paid') { · {{ o.stage }}}@if (o.referralRewardApplied) { · free 30 ml gift}@if (o.referralCode) { · ref {{ o.referralCode }}}
+            </span>
+          </div>
+          <div class="li-end">
+            <span class="num">{{ o.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+            <span class="tiny muted">{{ ago(o.createdAt) }}</span>
+          </div>
+        </a>
       }
     </div>
     @if (filtered().length > limit()) {
@@ -91,53 +98,45 @@ type Filter = 'all' | OrderStatus;
     }
   }
 
-  <ng-template #row let-o>
-    <div class="li-main">
-      <span class="li-title">
-        <span class="mono">{{ o.reference }}</span>
-        <span class="pill" [attr.data-status]="o.status">{{ o.status }}</span>
-        @if (o.channel === 'pos') { <span class="pill plain">POS</span> }
-      </span>
-      <span class="li-sub">
-        {{ o.customer?.name || 'Walk-in' }} · {{ items(o) }} item{{ items(o) === 1 ? '' : 's' }}@if (o.stage && o.stage !== 'placed' && o.status === 'paid') { · {{ o.stage }}}@if (o.referralRewardApplied) { · free 30 ml gift}@if (o.referralCode) { · ref {{ o.referralCode }}}
-      </span>
-    </div>
-    <div class="li-end">
-      <span class="num">{{ o.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
-      <span class="tiny muted">{{ ago(o.createdAt) }}</span>
-    </div>
-  </ng-template>
+  <kf-selection-bar [sel]="sel" [allIds]="visibleIds()" [busy]="busy()" noun="orders">
+    @if (eligible().paid) {
+      <button type="button" class="sel-act" (click)="bulkStatus('paid')"><app-icon name="wallet" [size]="20" /> Mark paid</button>
+    }
+    @if (eligible().shipped) {
+      <button type="button" class="sel-act" (click)="bulkStatus('shipped')"><app-icon name="truck" [size]="20" /> Mark shipped</button>
+    }
+    @if (eligible().delivered) {
+      <button type="button" class="sel-act" (click)="bulkStatus('delivered')"><app-icon name="package" [size]="20" /> Mark delivered</button>
+    }
+    <button type="button" class="sel-act" (click)="docsOpen.set(true)"><app-icon name="printer" [size]="20" /> Print / share</button>
+    <button type="button" class="sel-act danger" (click)="bulkDelete()"><app-icon name="trash" [size]="20" /> Delete</button>
+  </kf-selection-bar>
+</div>
 
-  @if (selected().size > 0) {
-    <div class="action-bar batch">
-      <span class="bold batch-count">{{ selected().size }} selected</span>
+@if (docsOpen()) {
+  <kf-sheet title="Print or share" [subtitle]="selCount() + ' as one A4 PDF'" (closed)="docsOpen.set(false)">
+    <div class="stack">
       <div class="seg" aria-label="Document type">
-        <button type="button" [class.on]="batchKind() === 'slip'" (click)="batchKind.set('slip')">Slips</button>
+        <button type="button" [class.on]="batchKind() === 'slip'" (click)="batchKind.set('slip')">Packing slips</button>
         <button type="button" [class.on]="batchKind() === 'invoice'" (click)="batchKind.set('invoice')">Invoices</button>
       </div>
-      <span class="spacer hide-phone"></span>
-      <button class="btn btn-ghost" (click)="clearSelection()">Clear</button>
-      <button class="btn" [disabled]="!!busy()" (click)="batch('share')"><app-icon name="share" [size]="16" /> {{ busy() === 'share' ? 'Preparing…' : 'Share' }}</button>
-      <button class="btn btn-primary" [disabled]="!!busy()" (click)="batch('print')"><app-icon name="printer" [size]="16" /> {{ busy() === 'print' ? 'Preparing…' : 'Print' }}</button>
+      <p class="small muted">Share sends the PDF to WhatsApp or another app. Print opens the print dialog.</p>
     </div>
-  }
-</div>
+    <ng-container sheet-actions>
+      <button class="btn" [disabled]="!!docBusy()" (click)="batch('share')">
+        @if (docBusy() === 'share') { <kf-loader [size]="18" inline /> Preparing… } @else { <app-icon name="share" [size]="16" /> Share }
+      </button>
+      <button class="btn btn-primary" [disabled]="!!docBusy()" (click)="batch('print')">
+        @if (docBusy() === 'print') { <kf-loader [size]="18" inline /> Preparing… } @else { <app-icon name="printer" [size]="16" /> Print }
+      </button>
+    </ng-container>
+  </kf-sheet>
+}
   `,
-  styles: [`
-    .tick {
-      flex: none; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center;
-      border: 1.5px solid #CBD5E1; background: var(--surface); color: #fff;
-    }
-    .tick.on { background: var(--primary); border-color: var(--primary); }
-    .action-bar.batch { flex-wrap: wrap; align-items: center; }
-    @media (max-width: 767px) {
-      .action-bar.batch .batch-count { flex: 1; }
-      .action-bar.batch > .btn-ghost { flex: 0 0 auto; }
-    }
-  `],
 })
 export class OrdersPage {
   readonly shop = inject(ShopAdminService);
+  private email = inject(EmailService);
   private ui = inject(UiService);
   private scan = inject(ScanService);
   private router = inject(Router);
@@ -147,10 +146,12 @@ export class OrdersPage {
   readonly search = signal('');
   readonly limit = signal(100);
 
-  readonly selecting = signal(false);
-  readonly selected = signal<Set<string>>(new Set());
+  /** Long-press multi-select (also the batch print/share selection). */
+  readonly sel = new SelectionModel();
+  readonly busy = signal<string | null>(null);
+  readonly docsOpen = signal(false);
   readonly batchKind = signal<DocKind>('slip');
-  readonly busy = signal<'print' | 'share' | null>(null);
+  readonly docBusy = signal<'print' | 'share' | null>(null);
 
   readonly counts = computed(() => {
     const c: Record<string, number> = { all: 0 };
@@ -174,6 +175,20 @@ export class OrdersPage {
   });
 
   readonly visible = computed(() => this.filtered().slice(0, this.limit()));
+  readonly visibleIds = computed(() => this.visible().map((o) => o.id));
+
+  /** Selected orders, live (deleted ones drop out). */
+  readonly selectedOrders = computed(() => this.sel.pick(this.shop.orders(), (o) => o.id));
+  readonly selCount = computed(() => plural(this.selectedOrders().length, 'order'));
+  /** How many selected orders each bulk status step is valid for. */
+  readonly eligible = computed(() => {
+    const list = this.selectedOrders();
+    return {
+      paid: list.filter((o) => canBulkMark(o, 'paid')).length,
+      shipped: list.filter((o) => canBulkMark(o, 'shipped')).length,
+      delivered: list.filter((o) => canBulkMark(o, 'delivered')).length,
+    };
+  });
 
   readonly subtitle = computed(() => {
     const c = this.counts();
@@ -186,34 +201,70 @@ export class OrdersPage {
 
   readonly items = itemCount;
   readonly ago = timeAgo;
+  /** Customer name (POS walk-ins may have none). */
+  who(o: Order): string { return (o.customer as Order['customer'] | undefined)?.name || 'Walk-in'; }
 
   onSearch(v: string): void { this.search.set(v); this.limit.set(100); }
   setFilter(f: Filter): void { this.filter.set(f); this.limit.set(100); }
 
   toggleSelecting(): void {
-    const next = !this.selecting();
-    this.selecting.set(next);
-    if (!next) this.clearSelection();
+    if (this.sel.active()) this.sel.clear();
+    else this.sel.start();
   }
-  toggle(id: string): void {
-    this.selected.update((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  }
-  selectAllVisible(): void {
-    this.selected.update((s) => { const n = new Set(s); for (const o of this.visible()) n.add(o.id); return n; });
-  }
-  clearSelection(): void { this.selected.set(new Set()); }
 
   async batch(action: 'print' | 'share'): Promise<void> {
-    if (this.busy()) return;
-    const ids = this.selected();
-    const orders = this.shop.orders().filter((o) => ids.has(o.id));
-    this.busy.set(action);
+    if (this.docBusy()) return;
+    const orders = this.selectedOrders();
+    this.docBusy.set(action);
     try {
       const outcome = await runDocs(action, this.batchKind(), orders, this.shop.settings(), (t, k) => this.ui.toast(t, k));
-      if (outcome && outcome !== 'cancelled') { this.clearSelection(); this.selecting.set(false); }
+      if (outcome && outcome !== 'cancelled') { this.docsOpen.set(false); this.sel.clear(); }
     } finally {
-      this.busy.set(null);
+      this.docBusy.set(null);
     }
+  }
+
+  /** Mark paid / shipped / delivered — only orders where that step is valid; same side effects as the order screen. */
+  async bulkStatus(status: BulkStatus): Promise<void> {
+    if (this.busy()) return;
+    const chosen = this.selectedOrders();
+    const targets = chosen.filter((o) => canBulkMark(o, status));
+    if (!targets.length) { this.ui.toast(`None of these can be marked ${status} yet`, 'info'); return; }
+    const skipped = chosen.length - targets.length;
+    const ok = await this.ui.confirm({
+      title: `Mark ${plural(targets.length, 'order')} ${status}?`,
+      message: `${plural(targets.length, 'order')} will be marked ${status} and the customers emailed.`
+        + (status === 'paid' ? ' Stock and promotion use are counted, as on the order screen.' : '')
+        + (skipped ? ` ${plural(skipped, 'other selected order')} can't be marked ${status} and will be left as they are.` : ''),
+      confirmLabel: `Mark ${status}`,
+    });
+    if (!ok) return;
+    const r = await runEach(targets, (o) => applyOrderStatus(this.shop, this.email, o, status),
+      (d, t) => this.busy.set(`Updating ${d + 1} of ${t}…`));
+    this.busy.set(null);
+    this.finish(r, `marked ${status}`, 'order');
+  }
+
+  async bulkDelete(): Promise<void> {
+    if (this.busy()) return;
+    const targets = this.selectedOrders();
+    if (!targets.length) return;
+    const ok = await this.ui.confirm({
+      title: `Delete ${plural(targets.length, 'order')}?`,
+      message: `Delete ${plural(targets.length, 'order')} (${targets.slice(0, 3).map((o) => o.reference).join(', ')}${targets.length > 3 ? '…' : ''})? This can't be undone.`,
+      confirmLabel: `Delete ${targets.length}`,
+      danger: true,
+    });
+    if (!ok) return;
+    const r = await runEach(targets, (o) => this.shop.deleteOrder(o.id), (d, t) => this.busy.set(`Deleting ${d + 1} of ${t}…`));
+    this.busy.set(null);
+    this.finish(r, 'deleted', 'order');
+  }
+
+  private finish(r: { ok: number; failed: number }, verb: string, noun: string): void {
+    if (r.failed) this.ui.toast(`${plural(r.ok, noun)} ${verb} · ${r.failed} failed`, 'err');
+    else this.ui.toast(`${plural(r.ok, noun)} ${verb}`, 'ok');
+    this.sel.clear();
   }
 
   async scanOrder(): Promise<void> {

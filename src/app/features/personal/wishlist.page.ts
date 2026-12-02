@@ -10,6 +10,8 @@ import { IconComponent } from '../../icon.component';
 import { SheetComponent } from '../../shared/sheet.component';
 import { hideBrokenImg, numOrNull } from './personal-util';
 import { LottieComponent } from '../../shared/lottie.component';
+import { SelectRowDirective, SelectionModel, plural } from '../../shared/selection';
+import { SelectionBarComponent } from '../../shared/selection-bar.component';
 
 interface WishForm {
   name: string;
@@ -23,7 +25,7 @@ const emptyForm = (): WishForm => ({ name: '', price: null, imageUrl: '', permal
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, FormsModule, RouterLink, CurrencyPipe, IconComponent, SheetComponent],
+  imports: [LottieComponent, FormsModule, RouterLink, CurrencyPipe, IconComponent, SheetComponent, SelectRowDirective, SelectionBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -61,7 +63,7 @@ const emptyForm = (): WishForm => ({ name: '', price: null, imageUrl: '', permal
       } @else {
         <div class="list">
           @for (i of filtered(); track i.id) {
-            <div class="list-item">
+            <div class="list-item" [kfSelectRow]="sel" [selectId]="i.id">
               @if (i.imageUrl) {
                 <img class="thumb lg" [src]="i.imageUrl" [alt]="i.name" width="64" height="64" loading="lazy" decoding="async" (error)="onImgError($event)" />
               } @else {
@@ -87,6 +89,11 @@ const emptyForm = (): WishForm => ({ name: '', price: null, imageUrl: '', permal
           }
         </div>
       }
+
+      <kf-selection-bar [sel]="sel" [allIds]="filteredIds()" noun="fragrances">
+        <button type="button" class="sel-act" (click)="bulkGotIt()"><app-icon name="check" [size]="20" /> Got it</button>
+        <button type="button" class="sel-act danger" (click)="bulkRemove()"><app-icon name="trash" [size]="20" /> Delete</button>
+      </kf-selection-bar>
     </div>
 
     @if (sheetOpen()) {
@@ -204,8 +211,42 @@ export class WishlistPage {
     this.ui.toast('Removed from wishlist', 'ok');
   }
 
+  // Long-press multi-select
+  readonly sel = new SelectionModel();
+  readonly filteredIds = computed(() => this.filtered().map((i) => i.id));
+
+  async bulkRemove(): Promise<void> {
+    const targets = this.sel.pick(this.svc.items(), (i) => i.id);
+    if (!targets.length) return;
+    const ok = await this.ui.confirm({
+      title: `Remove ${plural(targets.length, 'fragrance')}?`,
+      message: `Remove ${plural(targets.length, 'fragrance')} (${targets.slice(0, 3).map((i) => i.name).join(', ')}${targets.length > 3 ? '…' : ''}) from your wishlist?`,
+      confirmLabel: `Remove ${targets.length}`,
+      danger: true,
+    });
+    if (!ok) return;
+    for (const i of targets) this.svc.remove(i.id);
+    this.sel.clear();
+    this.ui.toast(`Removed ${plural(targets.length, 'fragrance')} from your wishlist`, 'ok');
+  }
+
+  /** Bulk "Got it": move every selected fragrance to My oils. */
+  bulkGotIt(): void {
+    const targets = this.sel.pick(this.svc.items(), (i) => i.id);
+    if (!targets.length) return;
+    for (const i of targets) this.moveToOils(i);
+    this.sel.clear();
+    this.ui.toast(`Got it! Moved ${plural(targets.length, 'fragrance')} to My oils`, 'ok');
+  }
+
   /** "Got it" — add it to My oils and drop it from the wishlist. */
   gotIt(i: WishlistItem): void {
+    this.moveToOils(i);
+    this.ui.toast('Got it! Moved to My oils', 'ok');
+    void this.router.navigateByUrl('/oils');
+  }
+
+  private moveToOils(i: WishlistItem): void {
     this.oils.add({
       name: i.name,
       imageUrl: i.imageUrl,
@@ -215,7 +256,5 @@ export class WishlistPage {
       notes: i.permalink ? `From Rumi: ${i.permalink}` : undefined,
     });
     this.svc.remove(i.id);
-    this.ui.toast('Got it! Moved to My oils', 'ok');
-    void this.router.navigateByUrl('/oils');
   }
 }

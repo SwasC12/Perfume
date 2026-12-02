@@ -1,16 +1,17 @@
 import { Capacitor } from '@capacitor/core';
 import QRCode from 'qrcode';
-import { Order, StoreSettings } from './models';
+import { Order, Quote, StoreSettings } from './models';
 import { waDigits, whatsappFile } from './device';
 
 /**
- * Order documents: tax-invoice style invoice + warehouse packing slip.
+ * Order documents: tax-invoice style invoice + warehouse packing slip, and
+ * the quotation for quotes (same branded A4 layout, see renderQuote()).
  *
  * One HTML template per document is used for everything: the on-screen
  * preview, printing, and the PDF that is shared to WhatsApp. So what you see
  * is exactly what the customer gets.
  */
-export type DocKind = 'invoice' | 'slip';
+export type DocKind = 'invoice' | 'slip' | 'quote';
 
 export interface DocContext {
   settings: StoreSettings | null;
@@ -80,7 +81,7 @@ function header(kind: DocKind, o: Order, s: StoreSettings): string {
     s.vatNumber ? 'VAT ' + esc(s.vatNumber) : '',
   ].filter(Boolean);
   const contact = [s.contactEmail, s.contactPhone].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
-  const title = kind === 'invoice' ? (s.vatNumber ? 'Tax Invoice' : 'Invoice') : 'Packing Slip';
+  const title = kind === 'invoice' ? (s.vatNumber ? 'Tax Invoice' : 'Invoice') : kind === 'quote' ? 'Quotation' : 'Packing Slip';
   return `
   <div class="kd-band"></div>
   <header class="kd-head">
@@ -179,7 +180,7 @@ function invoiceBody(o: Order, s: StoreSettings, qr: string): string {
     <table class="kd-totals">
       <tr><th>Subtotal</th><td>${money(subtotal)}</td></tr>
       ${promoRows(o)}
-      ${o.channel === 'pos' ? '' : `<tr><th>${o.deliveryMethod === 'collection' ? 'Collection' : 'Delivery'}</th><td>${o.deliveryFee ? money(o.deliveryFee) : 'Free'}</td></tr>`}
+      ${o.channel === 'pos' && !o.deliveryFee ? '' : `<tr><th>${o.deliveryMethod === 'collection' ? 'Collection' : 'Delivery'}</th><td>${o.deliveryFee ? money(o.deliveryFee) : 'Free'}</td></tr>`}
       ${s.vatNumber ? `<tr class="vat"><th>Total excl. VAT</th><td>${money(o.total / (1 + VAT_RATE))}</td></tr>
       <tr class="vat"><th>VAT (15%)</th><td>${money(o.total - o.total / (1 + VAT_RATE))}</td></tr>` : ''}
       <tr class="grand"><th>Total${s.vatNumber ? ' (incl. VAT)' : ''}</th><td>${money(o.total)}</td></tr>
@@ -246,6 +247,139 @@ export async function renderDoc(o: Order, kind: DocKind, ctx: DocContext): Promi
   const s = ctx.settings || {};
   const qr = await orderQr(o, kind === 'slip' ? 300 : 200);
   return `<article class="kfdoc ${kind}">${header(kind, o, s)}${kind === 'invoice' ? invoiceBody(o, s, qr) : slipBody(o, qr)}</article>`;
+}
+
+// ------------------------------------------------------------- quotation
+
+function quoteBadge(q: Quote, now: number): { text: string; cls: string } {
+  if (q.status === 'cancelled') return { text: 'Cancelled', cls: 'void' };
+  if (q.status === 'paid' || q.status === 'converted') return { text: 'Paid', cls: 'paid' };
+  if (q.validUntil && q.validUntil < now) return { text: 'Expired', cls: 'void' };
+  if (q.status === 'accepted') return { text: 'Accepted', cls: 'due' };
+  return { text: 'Quotation', cls: 'due' };
+}
+
+/** Same promotion rows as the invoice (a quote carries one promotion). */
+function quotePromoRows(q: Quote): string {
+  const p = q.promotion;
+  if (!p) return '';
+  const gift = (q.items || []).some((i) => i.isGift);
+  const label = esc(p.name) + (p.code && p.code !== p.name ? ' (' + esc(p.code) + ')' : '');
+  const value = p.amount ? '−' + money(p.amount).replace('−', '') : gift ? 'Free gift' : p.deliveryWaived ? 'Free delivery' : 'Applied';
+  return `<tr class="promo"><th>${label}</th><td>${value}</td></tr>`;
+}
+
+/**
+ * Quotation: the invoice's branded A4 layout titled QUOTATION, with the quote
+ * number and validity. No packing info, no QR (it is not an order yet).
+ */
+export async function renderQuote(q: Quote, ctx: DocContext): Promise<string> {
+  const s = ctx.settings || {};
+  const now = Date.now();
+  const company = s.companyName || 'Kauā Fragrances';
+  const lines = [
+    s.companyAddress ? esc(s.companyAddress).replace(/\n/g, '<br>') : '',
+    s.companyRegistration ? 'Reg. ' + esc(s.companyRegistration) : '',
+    s.vatNumber ? 'VAT ' + esc(s.vatNumber) : '',
+  ].filter(Boolean);
+  const contact = [s.contactEmail, s.contactPhone].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
+  const c = q.customer;
+  const delivery = q.deliveryMethod === 'delivery';
+  const waived = q.promotion?.deliveryWaived || 0;
+  const fee = delivery ? Math.max(0, (Number(q.deliveryFee) || 0) - waived) : 0;
+  const valid = q.validUntil ? longDate(q.validUntil) : '—';
+  const badge = quoteBadge(q, now);
+
+  const rows = (q.items || []).map((i, n) => `
+    <tr>
+      <td class="n">${n + 1}</td>
+      <td class="d"><strong>${esc(i.name)}</strong>${i.size ? `<span>${esc(i.size)}${i.isGift ? ' · Free gift' : ''}</span>` : i.isGift ? '<span>Free gift</span>' : ''}${i.discount ? `<span class="kd-save">Promotion saving −${money(i.discount).replace('−', '')}</span>` : ''}</td>
+      <td class="q">${esc(i.qty)}</td>
+      <td class="m">${i.isGift && !i.price ? 'Free' : money(i.price)}</td>
+      <td class="m">${i.isGift && !i.price ? money(0) : money(i.price * i.qty)}</td>
+    </tr>`).join('');
+
+  return `<article class="kfdoc quote">
+  <div class="kd-band"></div>
+  <header class="kd-head">
+    <div class="kd-from">
+      <div class="kd-brand">${BRAND}</div>
+      <div class="kd-tag">${TAGLINE}</div>
+      <div class="kd-company">
+        <strong>${esc(company)}</strong>
+        ${lines.length ? '<br>' + lines.join('<br>') : ''}
+        ${contact ? '<br>' + contact : ''}
+      </div>
+    </div>
+    <div class="kd-title">
+      <h1>Quotation</h1>
+      <table class="kd-meta">
+        <tr><th>Quote no.</th><td>${esc(q.number)}</td></tr>
+        <tr><th>Date</th><td>${longDate(q.createdAt || now)}</td></tr>
+        <tr><th>Valid until</th><td>${valid}</td></tr>
+      </table>
+    </div>
+  </header>
+  <section class="kd-parties">
+    <div>
+      <div class="kd-label">Quote for</div>
+      <div class="kd-party">
+        <strong>${esc(c?.name || (c?.phone ? '' : 'Customer'))}</strong>
+        ${c?.phone ? (c?.name ? '<br>' : '') + esc(c.phone) : ''}
+        ${c?.email ? '<br>' + esc(c.email) : ''}
+      </div>
+    </div>
+    <div>
+      <div class="kd-label">${delivery ? 'Delivery' : 'Collection'}</div>
+      <div class="kd-party">${delivery ? 'Delivered to you' : 'Collect in person'}</div>
+    </div>
+  </section>
+  <table class="kd-items">
+    <thead><tr><th class="n">#</th><th class="d">Description</th><th class="q">Qty</th><th class="m">Unit price</th><th class="m">Amount</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <section class="kd-sum">
+    <div class="kd-sum-left">
+      <span class="kd-badge ${badge.cls}">${badge.text}</span>
+      <div class="kd-pay">
+        <div class="kd-label">Validity</div>
+        <p>Prices valid until <strong>${valid}</strong>; stock not reserved until payment.</p>
+        <p>Pay by card or cash, quoting <strong>${esc(q.number)}</strong>.</p>
+      </div>
+      ${q.notes?.trim() ? `<div class="kd-note"><div class="kd-label">Notes</div>${esc(q.notes.trim()).replace(/\n/g, '<br>')}</div>` : ''}
+    </div>
+    <table class="kd-totals">
+      <tr><th>Subtotal</th><td>${money(q.subtotal)}</td></tr>
+      ${quotePromoRows(q)}
+      ${delivery ? `<tr><th>Delivery</th><td>${fee ? money(fee) : 'Free'}</td></tr>` : ''}
+      ${s.vatNumber ? `<tr class="vat"><th>Total excl. VAT</th><td>${money(q.total / (1 + VAT_RATE))}</td></tr>
+      <tr class="vat"><th>VAT (15%)</th><td>${money(q.total - q.total / (1 + VAT_RATE))}</td></tr>` : ''}
+      <tr class="grand"><th>Total${s.vatNumber ? ' (incl. VAT)' : ''}</th><td>${money(q.total)}</td></tr>
+    </table>
+  </section>
+  <footer class="kd-foot">
+    <div>
+      <strong>Thank you for considering Kauā.</strong><br>
+      Questions about this quote? Quote <strong>${esc(q.number)}</strong>${s.contactEmail ? ' · ' + esc(s.contactEmail) : ''}${s.whatsappNumber || s.contactPhone ? ' · ' + esc(s.whatsappNumber || s.contactPhone) : ''}<br>
+      <span class="kd-web">${WEBSITE}</span>
+      <div class="kd-terms">This is a quotation, not an invoice. ${s.vatNumber ? '' : 'Not a registered VAT vendor. '}Prices and promotions are valid until ${valid} and subject to stock on the day of payment.</div>
+    </div>
+  </footer>
+</article>`;
+}
+
+export function quoteFilename(q: Quote): string {
+  return `Kaua-Quotation-${String(q.number || q.id).replace(/[^A-Za-z0-9-]/g, '')}.pdf`;
+}
+
+/** Short message that goes with a quotation (WhatsApp / share sheet). */
+export function customerQuoteMessage(q: Quote): string {
+  const first = (q.customer?.name || '').trim().split(/\s+/)[0] || 'there';
+  return [
+    `Hi ${first}, here is your quotation ${q.number} from Kauā Fragrances: ${money(q.total)}.`,
+    q.validUntil ? `Prices are valid until ${longDate(q.validUntil)}. Stock is reserved once paid (card or cash).` : 'Stock is reserved once paid (card or cash).',
+    'Reply here to go ahead.',
+  ].join('\n');
 }
 
 // ------------------------------------------------------------------ styles
@@ -477,7 +611,7 @@ export async function printDocs(docs: string[], filename: string, message: strin
 }
 
 export function docFilename(kind: DocKind, orders: Order[]): string {
-  const label = kind === 'invoice' ? 'Invoice' : 'Packing-slip';
+  const label = kind === 'invoice' ? 'Invoice' : kind === 'quote' ? 'Quotation' : 'Packing-slip';
   if (orders.length === 1) return `Kaua-${label}-${kind === 'invoice' ? invoiceNo(orders[0]) : orders[0].reference}.pdf`;
   const day = new Date().toISOString().slice(0, 10);
   return `Kaua-${label}s-${orders.length}-orders-${day}.pdf`;

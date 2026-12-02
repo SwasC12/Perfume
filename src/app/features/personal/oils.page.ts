@@ -7,6 +7,8 @@ import { IconComponent } from '../../icon.component';
 import { SheetComponent } from '../../shared/sheet.component';
 import { hideBrokenImg, numOrNull } from './personal-util';
 import { LottieComponent } from '../../shared/lottie.component';
+import { SelectRowDirective, SelectionModel, plural } from '../../shared/selection';
+import { SelectionBarComponent } from '../../shared/selection-bar.component';
 
 interface OilForm {
   name: string;
@@ -21,7 +23,7 @@ const emptyForm = (): OilForm => ({ name: '', imageUrl: '', amountMl: null, capa
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, FormsModule, IconComponent, SheetComponent],
+  imports: [LottieComponent, FormsModule, IconComponent, SheetComponent, SelectRowDirective, SelectionBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -67,7 +69,7 @@ const emptyForm = (): OilForm => ({ name: '', imageUrl: '', amountMl: null, capa
       } @else {
         <div class="list">
           @for (o of filtered(); track o.id) {
-            <button type="button" class="list-item" (click)="openEdit(o)">
+            <button type="button" class="list-item" (click)="openEdit(o)" [kfSelectRow]="sel" [selectId]="o.id">
               @if (o.imageUrl) {
                 <img class="thumb" [src]="o.imageUrl" [alt]="o.name" width="44" height="44" loading="lazy" decoding="async" (error)="onImgError($event)" />
               } @else {
@@ -98,6 +100,10 @@ const emptyForm = (): OilForm => ({ name: '', imageUrl: '', amountMl: null, capa
           }
         </div>
       }
+
+      <kf-selection-bar [sel]="sel" [allIds]="filteredIds()" noun="oils">
+        <button type="button" class="sel-act danger" (click)="bulkDelete()"><app-icon name="trash" [size]="20" /> Delete</button>
+      </kf-selection-bar>
     </div>
 
     @if (sheetOpen()) {
@@ -165,6 +171,25 @@ export class OilsPage {
   });
 
   readonly onImgError = hideBrokenImg;
+
+  // Long-press multi-select
+  readonly sel = new SelectionModel();
+  readonly filteredIds = computed(() => this.filtered().map((o) => o.id));
+
+  async bulkDelete(): Promise<void> {
+    const targets = this.sel.pick(this.svc.oils(), (o) => o.id);
+    if (!targets.length) return;
+    const ok = await this.ui.confirm({
+      title: `Delete ${plural(targets.length, 'oil')}?`,
+      message: `Delete ${plural(targets.length, 'oil')} (${targets.slice(0, 3).map((o) => o.name).join(', ')}${targets.length > 3 ? '…' : ''}) from your oils?`,
+      confirmLabel: `Delete ${targets.length}`,
+      danger: true,
+    });
+    if (!ok) return;
+    for (const o of targets) this.svc.remove(o.id);
+    this.sel.clear();
+    this.ui.toast(`${plural(targets.length, 'oil')} deleted`, 'ok');
+  }
 
   openAdd(): void {
     this.editingId = null;

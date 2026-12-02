@@ -81,7 +81,7 @@
     <!-- Phone: compact rows + action sheet -->
     <div class="list only-phone">
       @for (r of visible(); track r.p.id) {
-        <button class="list-item" (click)="acting.set(r)">
+        <button class="list-item" (click)="acting.set(r)" [kfSelectRow]="sel" [selectId]="r.p.id">
           <span class="avatar"><app-icon [name]="r.icon" [size]="18" /></span>
           <div class="li-main">
             <span class="li-title">
@@ -112,7 +112,7 @@
         </thead>
         <tbody>
           @for (r of visible(); track r.p.id) {
-            <tr class="clickable" (click)="edit(r)">
+            <tr class="clickable" (click)="edit(r)" [kfSelectRow]="sel" [selectId]="r.p.id">
               <td>
                 <div class="bold ellipsis name-cell">{{ r.legacy ? r.p.code : r.p.name }}</div>
                 <div class="tiny muted">
@@ -146,6 +146,16 @@
 
     <p class="tiny muted rule-note"><app-icon name="alert" [size]="14" /> One discount per sale: when several promotions fit a cart, the one that saves the customer the most is used (ties: higher priority, then an entered code).</p>
   }
+
+  <kf-selection-bar [sel]="sel" [allIds]="visibleIds()" [busy]="bulkBusy()" noun="promotions">
+    @if (selCounts().pausable) {
+      <button type="button" class="sel-act" (click)="bulkPause()"><app-icon name="lock" [size]="20" /> Pause</button>
+    }
+    @if (selCounts().resumable) {
+      <button type="button" class="sel-act" (click)="bulkResume()"><app-icon name="zap" [size]="20" /> Resume</button>
+    }
+    <button type="button" class="sel-act danger" (click)="bulkDelete()"><app-icon name="trash" [size]="20" /> Delete</button>
+  </kf-selection-bar>
 </div>
 
 @if (acting(); as r) {

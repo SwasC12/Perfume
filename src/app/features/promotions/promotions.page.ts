@@ -14,6 +14,8 @@ import {
 } from './promo-util';
 import { overallStats } from './promo-analytics';
 import { LottieComponent } from '../../shared/lottie.component';
+import { SelectRowDirective, SelectionModel, plural, runEach } from '../../shared/selection';
+import { SelectionBarComponent } from '../../shared/selection-bar.component';
 
 interface Row {
   p: Promotion;
@@ -37,7 +39,10 @@ const STATUS_ORDER: PromoStatus[] = ['active', 'scheduled', 'draft', 'paused', '
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, FormsModule, RouterLink, CurrencyPipe, DecimalPipe, IconComponent, SheetComponent, LoaderComponent],
+  imports: [
+    LottieComponent, FormsModule, RouterLink, CurrencyPipe, DecimalPipe, IconComponent, SheetComponent, LoaderComponent,
+    SelectRowDirective, SelectionBarComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './promotions.page.html',
   styleUrl: './promotions.page.scss',
@@ -166,6 +171,80 @@ export class PromotionsPage {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  // ---------------------------------------------------------------- long-press multi-select
+
+  readonly sel = new SelectionModel();
+  readonly bulkBusy = signal<string | null>(null);
+  readonly visibleIds = computed(() => this.visible().map((r) => r.p.id));
+  private readonly selectedRows = computed(() => this.sel.pick(this.rows(), (r) => r.p.id));
+  readonly selCounts = computed(() => {
+    const list = this.selectedRows();
+    return {
+      pausable: list.filter((r) => r.p.state === 'active').length,
+      resumable: list.filter((r) => r.p.state === 'paused').length,
+    };
+  });
+
+  private label(r: Row): string { return r.legacy ? String(r.p.code) : r.p.name; }
+
+  async bulkPause(): Promise<void> {
+    if (this.bulkBusy()) return;
+    const targets = this.selectedRows().filter((r) => r.p.state === 'active');
+    if (!targets.length) return;
+    if (!(await this.ui.confirm({
+      title: `Pause ${plural(targets.length, 'promotion')}?`,
+      message: `${plural(targets.length, 'promotion')} stop applying online and at the till until you resume them.`,
+      confirmLabel: 'Pause',
+    }))) return;
+    const res = await runEach(targets, (r) => this.promos.setState(r.p, 'paused'),
+      (d, t) => this.bulkBusy.set(`Pausing ${d + 1} of ${t}…`));
+    this.bulkBusy.set(null);
+    this.finishBulk(res, 'paused');
+  }
+
+  /** Resume paused ones only (drafts need finishing in the builder first). */
+  async bulkResume(): Promise<void> {
+    if (this.bulkBusy()) return;
+    const paused = this.selectedRows().filter((r) => r.p.state === 'paused');
+    // Same check as resuming one: a promotion must pass the builder's full checks to go live.
+    const ctx = { products: this.shop.products(), promotions: this.promos.all(), discounts: this.shop.discounts(), draft: false };
+    const targets = paused.filter((r) => r.legacy || !Object.values(validateForm(formFromPromotion(r.p), ctx)).some(Boolean));
+    const invalid = paused.length - targets.length;
+    if (!targets.length) { this.ui.toast('These need finishing in the editor before they can go live', 'err'); return; }
+    if (!(await this.ui.confirm({
+      title: `Resume ${plural(targets.length, 'promotion')}?`,
+      message: `${plural(targets.length, 'promotion')} go live again straight away.`
+        + (invalid ? ` ${plural(invalid, 'other')} need finishing in the editor first and stay paused.` : ''),
+      confirmLabel: 'Resume',
+    }))) return;
+    const res = await runEach(targets, (r) => this.promos.setState(r.p, 'active'),
+      (d, t) => this.bulkBusy.set(`Resuming ${d + 1} of ${t}…`));
+    this.bulkBusy.set(null);
+    this.finishBulk(res, 'resumed');
+  }
+
+  async bulkDelete(): Promise<void> {
+    if (this.bulkBusy()) return;
+    const targets = this.selectedRows();
+    if (!targets.length) return;
+    const classic = targets.filter((r) => r.legacy).length;
+    if (!(await this.ui.confirm({
+      title: `Delete ${plural(targets.length, 'promotion')}?`,
+      message: `Delete ${plural(targets.length, 'promotion')}${classic ? ` (including ${plural(classic, 'classic code')})` : ''}: ${targets.slice(0, 3).map((r) => this.label(r)).join(', ')}${targets.length > 3 ? '…' : ''}? They stop working everywhere straight away. Past orders keep their discount record.`,
+      confirmLabel: `Delete ${targets.length}`,
+      danger: true,
+    }))) return;
+    const res = await runEach(targets, (r) => this.promos.remove(r.p), (d, t) => this.bulkBusy.set(`Deleting ${d + 1} of ${t}…`));
+    this.bulkBusy.set(null);
+    this.finishBulk(res, 'deleted');
+  }
+
+  private finishBulk(r: { ok: number; failed: number }, verb: string): void {
+    if (r.failed) this.ui.toast(`${plural(r.ok, 'promotion')} ${verb} · ${r.failed} failed — are you online?`, 'err');
+    else this.ui.toast(`${plural(r.ok, 'promotion')} ${verb}`, 'ok');
+    this.sel.clear();
   }
 
   async remove(r: Row): Promise<void> {

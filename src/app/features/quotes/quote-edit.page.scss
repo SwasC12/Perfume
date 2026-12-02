@@ -1,0 +1,9 @@
+/* Quote builder: everything else comes from ../pos/pos.page.scss (the till layout). */
+.q-save { display: flex; gap: 8px; }
+.q-save .btn { flex: 1; }
+.chip.q-chip { color: var(--primary); border-color: var(--primary); background: var(--primary-soft); font-weight: 700; cursor: default; }
+/* Customer is optional but encouraged: make the empty chip stand out a little. */
+.cust-chip.q-cust-need { border-color: var(--primary); color: var(--primary); }
+.cust-chip.q-cust-need .tiny { color: var(--primary); opacity: .75; }
+.q-days { margin-top: 6px; }
+.q-days .chip { height: 30px; padding: 0 11px; }

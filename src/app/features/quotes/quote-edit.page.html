@@ -1,0 +1,362 @@
+<!-- Quote builder: the till's layout (styles shared from pos.page.scss).
+     Phone: search + filters, product grid, fixed bar (ticket in a sheet).
+     Tablet: products left, ticket right. Laptop: filter rail | grid | ticket. -->
+<div class="till">
+  <div class="till-top">
+    <div class="till-search">
+      <button type="button" class="btn btn-icon" (click)="cancel()" aria-label="Back to quotes"><app-icon name="chevron-left" [size]="18" /></button>
+      <div class="search">
+        <app-icon name="search" [size]="16" />
+        <input id="quote-search" type="search" placeholder="Search or scan barcode…" enterkeyhint="go" autocomplete="off"
+               aria-label="Search products or type a barcode"
+               [ngModel]="search()" (ngModelChange)="setSearch($event)" (keyup.enter)="onSearchEnter()" />
+      </div>
+      <button type="button" class="btn btn-icon cust-btn" [class.on]="picked()" (click)="customerOpen.set(true)" aria-label="Customer">
+        <app-icon name="user" [size]="18" />
+      </button>
+      <button type="button" class="btn btn-primary scan" (click)="scanItems()" [disabled]="scanning()" aria-label="Scan items">
+        <app-icon name="qr" [size]="20" /><span>Scan</span>
+      </button>
+    </div>
+
+    <div class="filters">
+      <div class="status-chips">
+        <span class="chip q-chip"><app-icon name="edit" [size]="14" /> {{ title() }}</span>
+        @if (anyFilter()) {
+          <button type="button" class="chip clear" (click)="clearFilters()" aria-label="Clear filters"><app-icon name="x" [size]="14" /> Clear</button>
+        }
+      </div>
+      @if (genders().length) {
+        <div class="fgroup">
+          <span class="flabel">Gender</span>
+          <div class="fchips">
+            @for (g of genders(); track g) {
+              <button type="button" class="chip g" [attr.data-g]="g.toLowerCase()" [class.on]="gender() === g" (click)="setGender(g)">{{ g }}</button>
+            }
+          </div>
+        </div>
+      }
+      @if (tagChips().length) {
+        <span class="chip-sep" aria-hidden="true"></span>
+        <div class="fgroup">
+          <span class="flabel">Tags</span>
+          <div class="fchips">
+            @for (t of tagChips(); track t) {
+              <button type="button" class="chip tagc" [class.on]="tag() === t.toLowerCase()" (click)="setTag(t)"># {{ t }}</button>
+            }
+          </div>
+        </div>
+      }
+      @if (categories().length) {
+        <span class="chip-sep" aria-hidden="true"></span>
+        <div class="fgroup">
+          <span class="flabel">Category</span>
+          <div class="fchips">
+            @for (c of categories(); track c) {
+              <button type="button" class="chip" [class.on]="category() === c" (click)="setCategory(c)">{{ c }}</button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Products -->
+  <div class="till-products">
+    @if (!ready() || (shop.loadingProducts() && !shop.products().length)) {
+      <kf-loader [label]="ready() ? 'Loading products…' : 'Loading quote…'" />
+    } @else if (!filtered().length) {
+      <div class="empty">
+        <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
+        <h3>No products</h3>
+        <p>{{ search() ? 'Nothing matches “' + search() + '”.' : filtering() ? 'Nothing in this filter.' : 'Add products first.' }}</p>
+        @if (filtering()) { <button type="button" class="btn" (click)="clearFilters()">Show all</button> }
+      </div>
+    } @else {
+      <div class="grid-tiles">
+        @for (t of shown(); track t.p.id) {
+          <button type="button" class="tile" [class.in]="inCart()[t.p.id]" [class.out]="t.out" [class.flash]="flash() === t.p.id"
+                  [attr.data-g]="t.gender" (click)="tap(t)" [attr.aria-label]="'Add ' + t.p.name">
+            <span class="tile-top">
+              <img [src]="t.img" alt="" width="40" height="40" loading="lazy" decoding="async" (error)="onImgError($event)" />
+              @let st = stockLabel(t);
+              @if (inCart()[t.p.id]; as n) { <span class="tile-qty">{{ n }}</span> }
+              @else if (st) { <span [class]="'tile-stock ' + st.cls">{{ st.text }}</span> }
+            </span>
+            <span class="tile-name">{{ shortName(t.p.name) }}</span>
+            <span class="tile-price">
+              {{ t.from | currency:'ZAR':'symbol-narrow':'1.0-0' }}
+              @if (t.multi) { <span class="tile-sizes">· {{ t.opts.length }} sizes</span> }
+            </span>
+          </button>
+        }
+      </div>
+      @if (filtered().length > shown().length) {
+        <button type="button" class="btn btn-block more" (click)="limit.set(limit() + 120)">Show more ({{ filtered().length - shown().length }})</button>
+      }
+    }
+  </div>
+
+  <!-- Ticket (tablet / laptop) -->
+  <aside class="till-cart card">
+    <div class="card-head tk-head">
+      <h2>{{ title() }} @if (itemCount()) { <span class="badge">{{ itemCount() }}</span> }</h2>
+      <div class="tk-actions">
+        @if (cart().length) { <button type="button" class="btn btn-ghost btn-sm" (click)="clear()">Clear</button> }
+      </div>
+    </div>
+    <div class="tk-cust"><ng-container [ngTemplateOutlet]="customerTpl" /></div>
+    <div class="cart-body">
+      @if (!cart().length) {
+        <p class="muted small center cart-empty">Tap products or scan to add them to the quote.<br>Nothing is reserved until it is paid.</p>
+      } @else {
+        <ng-container [ngTemplateOutlet]="linesTpl" />
+      }
+    </div>
+    @if (cart().length) {
+      <div class="cart-foot">
+        <ng-container [ngTemplateOutlet]="hintsTpl" />
+        <ng-container [ngTemplateOutlet]="codeTpl" />
+        <ng-container [ngTemplateOutlet]="detailsTpl" />
+        <ng-container [ngTemplateOutlet]="totalsTpl" />
+        <div class="q-save">
+          <button type="button" class="btn btn-soft" (click)="save(true)" [disabled]="!!saving()">
+            @if (saving() === 'send') { <kf-loader [size]="18" inline /> } @else { <app-icon name="whatsapp" [size]="16" /> } Save &amp; send
+          </button>
+          <button type="button" class="btn btn-primary grow2" (click)="save()" [disabled]="!!saving()">
+            @if (saving() === 'save') { <kf-loader [size]="18" inline /> Saving… } @else { <app-icon name="check" [size]="18" /> Save quote }
+          </button>
+        </div>
+      </div>
+    }
+  </aside>
+
+  <!-- Phone bar: always visible -->
+  <div class="till-bar">
+    <button type="button" class="bar-info" (click)="sheet.set('cart')" [disabled]="!cart().length" aria-label="View quote">
+      <span class="bar-count" [class.on]="itemCount()">{{ itemCount() }}</span>
+      <span class="bar-txt">
+        <span class="bar-label">
+          @if (discountAmount() > 0) { <span class="text-ok">−{{ discountAmount() | currency:'ZAR':'symbol-narrow':'1.0-0' }} · </span> }
+          @else if (giftCount()) { <span class="text-ok">+gift · </span> }
+          {{ itemCount() ? (itemCount() === 1 ? '1 item' : itemCount() + ' items') + ' · view' : (picked() ? (picked()!.name || 'Customer') + ' · no items' : 'No items yet') }}
+        </span>
+        <strong class="num">{{ total() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</strong>
+      </span>
+      @if (cart().length) { <app-icon name="chevron-down" [size]="18" class="flip" /> }
+    </button>
+    <button type="button" class="btn btn-primary btn-lg charge" (click)="sheet.set('cart')" [disabled]="!cart().length">Review</button>
+  </div>
+</div>
+
+<!-- Size picker -->
+@if (picker(); as t) {
+  <kf-sheet [title]="t.p.name" [subtitle]="t.p.inspiredBy ? 'Inspired by ' + t.p.inspiredBy : 'Choose a size'" (closed)="picker.set(null)">
+    <div class="sizes">
+      @for (o of t.opts; track o.key) {
+        <button type="button" class="size-btn" [class.na]="!o.avail" (click)="pick(t, o.key)">
+          <span class="size-name">{{ o.size.size }}</span>
+          <span class="size-stock">{{ optStock(o) }}</span>
+          <span class="size-price num">{{ o.price | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+        </button>
+      }
+    </div>
+  </kf-sheet>
+}
+
+<!-- Customer picker (recommended, optional) -->
+@if (customerOpen()) {
+  <kf-pos-customer-picker (picked)="setCustomer($event)" (closed)="customerOpen.set(false)" />
+}
+
+<!-- Ticket (phone) -->
+@if (sheet() === 'cart') {
+  <kf-sheet [title]="title()" [subtitle]="itemCount() + ' item' + (itemCount() === 1 ? '' : 's') + ' · nothing reserved until paid'" (closed)="sheet.set(null)">
+    <div class="stack-sm">
+      <ng-container [ngTemplateOutlet]="customerTpl" />
+      <ng-container [ngTemplateOutlet]="linesTpl" />
+      <ng-container [ngTemplateOutlet]="hintsTpl" />
+      <ng-container [ngTemplateOutlet]="codeTpl" />
+      <ng-container [ngTemplateOutlet]="detailsTpl" />
+      <ng-container [ngTemplateOutlet]="totalsTpl" />
+    </div>
+    <ng-container sheet-actions>
+      <button type="button" class="btn btn-icon" (click)="clear()" aria-label="Clear items"><app-icon name="trash" [size]="18" /></button>
+      <button type="button" class="btn btn-soft" (click)="save(true)" [disabled]="!!saving()">
+        @if (saving() === 'send') { <kf-loader [size]="18" inline /> } @else { <app-icon name="whatsapp" [size]="16" /> } Send
+      </button>
+      <button type="button" class="btn btn-primary grow2" (click)="save()" [disabled]="!!saving()">
+        @if (saving() === 'save') { <kf-loader [size]="18" inline /> Saving… } @else { Save quote }
+      </button>
+    </ng-container>
+  </kf-sheet>
+}
+
+<!-- Quote details: delivery, validity, notes -->
+@if (sheet() === 'details') {
+  <kf-sheet title="Quote details" subtitle="Delivery, validity and notes" (closed)="sheet.set(cart().length && !isWide() ? 'cart' : null)">
+    <div class="form stack-sm">
+      <div class="field">
+        <label>Delivery</label>
+        <div class="seg block" role="radiogroup" aria-label="Delivery method">
+          <button type="button" [class.on]="deliveryMethod() === 'collection'" (click)="setDelivery('collection')">Collection</button>
+          <button type="button" [class.on]="deliveryMethod() === 'delivery'" (click)="setDelivery('delivery')">Delivery</button>
+        </div>
+      </div>
+      @if (deliveryMethod() === 'delivery') {
+        <div class="field">
+          <label for="q-fee">Delivery fee (R)</label>
+          <input id="q-fee" type="number" inputmode="decimal" min="0" step="1" [ngModel]="deliveryFee()" (ngModelChange)="setFee($event)" />
+          @if (applied()?.deliveryWaived) { <span class="hint text-ok">Waived by {{ applied()!.name }}</span> }
+        </div>
+      }
+      <div class="field">
+        <label for="q-until">Prices valid until</label>
+        <input id="q-until" type="date" [ngModel]="validUntil()" (ngModelChange)="setValid($event)" />
+        <div class="chips q-days">
+          <button type="button" class="chip" (click)="validIn(7)">7 days</button>
+          <button type="button" class="chip" (click)="validIn(14)">14 days</button>
+          <button type="button" class="chip" (click)="validIn(30)">30 days</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="q-notes">Notes <span class="faint">(printed on the quote)</span></label>
+        <textarea id="q-notes" rows="3" maxlength="600" placeholder="e.g. Gift wrapped, delivery address…" [ngModel]="notes()" (ngModelChange)="setNotes($event)"></textarea>
+      </div>
+    </div>
+    <ng-container sheet-actions>
+      <button type="button" class="btn btn-primary btn-block" (click)="sheet.set(cart().length && !isWide() ? 'cart' : null)">Done</button>
+    </ng-container>
+  </kf-sheet>
+}
+
+<!-- ===== Shared pieces ===== -->
+<ng-template #customerTpl>
+  @if (picked(); as c) {
+    <div class="cust-chip on">
+      <button type="button" class="cust-main" (click)="customerOpen.set(true)" aria-label="Change customer">
+        <span class="avatar cust-av">{{ initials(c) }}</span>
+        <span class="cust-txt">
+          <b class="ellipsis">{{ c.name || pretty(c.phone) || c.email }}</b>
+          <span class="tiny muted ellipsis">{{ customerInfo() }}</span>
+        </span>
+      </button>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm" (click)="clearCustomer()" aria-label="Remove customer"><app-icon name="x" [size]="16" /></button>
+    </div>
+  } @else {
+    <button type="button" class="cust-chip q-cust-need" (click)="customerOpen.set(true)">
+      <app-icon name="user" [size]="16" /><span>Add customer</span><span class="tiny">recommended</span>
+    </button>
+  }
+</ng-template>
+
+<ng-template #linesTpl>
+  <div class="lines">
+    @for (l of cart(); track lineKey(l); let i = $index) {
+      <div class="line-wrap">
+        <div class="line">
+          <div class="line-main">
+            <span class="line-name">{{ l.product.name }}</span>
+            <span class="line-sub">
+              @if (sizesOf(l.product).length > 1) {
+                <select class="line-size" [ngModel]="l.sizeKey" (ngModelChange)="changeSize(l, $event)" aria-label="Size">
+                  @for (o of sizesOf(l.product); track o.key) { <option [value]="o.key">{{ o.size.size }}</option> }
+                </select>
+              } @else if (sizeLabel(l)) {
+                <span>{{ sizeLabel(l) }}</span>
+              }
+              <span class="num">{{ unit(l) | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+            </span>
+            @if (lineSavings().get(i); as s) {
+              <span class="line-save">−{{ s | currency:'ZAR':'symbol-narrow':'1.0-2' }} · {{ applied()?.name }}</span>
+            }
+          </div>
+          <div class="stepper">
+            <button type="button" (click)="setQty(l, l.qty - 1)" [attr.aria-label]="l.qty === 1 ? 'Remove' : 'Less'">
+              <app-icon [name]="l.qty === 1 ? 'trash' : 'minus'" [size]="16" />
+            </button>
+            <span class="num">{{ l.qty }}</span>
+            <button type="button" (click)="setQty(l, l.qty + 1)" aria-label="More"><app-icon name="plus" [size]="16" /></button>
+          </div>
+          <span class="line-total num">
+            @if (lineSavings().get(i); as s) {
+              <s class="faint">{{ unit(l) * l.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}</s>
+              {{ unit(l) * l.qty - s | currency:'ZAR':'symbol-narrow':'1.0-2' }}
+            } @else {
+              {{ unit(l) * l.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}
+            }
+          </span>
+        </div>
+      </div>
+    }
+    @for (g of gifts(); track g.key) {
+      <div class="line-wrap">
+        <div class="line gift">
+          <div class="line-main">
+            <span class="line-name">{{ g.name }}</span>
+            <span class="line-sub"><span class="pill ok plain gift-pill">FREE GIFT</span>@if (g.size) { <span>{{ g.size }}</span> }</span>
+          </div>
+          <span class="gift-qty num">× {{ g.qty }}</span>
+          <span class="line-total num text-ok">R0</span>
+        </div>
+      </div>
+    }
+  </div>
+</ng-template>
+
+<ng-template #hintsTpl>
+  @for (h of hints(); track h) {
+    <div class="hint-banner"><app-icon name="target" [size]="15" /><span>{{ h }}</span></div>
+  }
+</ng-template>
+
+<ng-template #codeTpl>
+  @if (code() && codeApplied()) {
+    <div class="extra-row static">
+      <app-icon name="tag" [size]="16" />
+      <span><b class="mono">{{ code() }}</b> <span class="text-ok">applied</span></span>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="clearCode()">Remove</button>
+    </div>
+  } @else if (code()) {
+    <div class="extra-row static warn">
+      <app-icon name="tag" [size]="16" />
+      <span><b class="mono">{{ code() }}</b> <span class="code-err">{{ codeError() || 'Not applied.' }}</span></span>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="clearCode()">Remove</button>
+    </div>
+  } @else if (codeOpen()) {
+    <div class="row nowrap">
+      <input type="text" placeholder="Promo code" autocomplete="off" class="upper" aria-label="Promo code" enterkeyhint="done"
+             [ngModel]="codeInput()" (ngModelChange)="codeInput.set($event)" (keyup.enter)="applyCode()" />
+      <button type="button" class="btn" (click)="applyCode()" [disabled]="!codeInput().trim()">Apply</button>
+      <button type="button" class="btn btn-ghost btn-icon" (click)="codeOpen.set(false)" aria-label="Close promo"><app-icon name="x" [size]="16" /></button>
+    </div>
+  } @else {
+    <button type="button" class="extra-row" (click)="codeOpen.set(true)">
+      <app-icon name="tag" [size]="16" /><span>Promo code</span><app-icon name="plus" [size]="16" />
+    </button>
+  }
+</ng-template>
+
+<ng-template #detailsTpl>
+  <button type="button" class="extra-row" (click)="sheet.set('details')">
+    <app-icon name="calendar" [size]="16" /><span class="ellipsis">{{ detailsSummary() }}</span><app-icon name="chevron-right" [size]="16" />
+  </button>
+</ng-template>
+
+<ng-template #totalsTpl>
+  <div class="totals">
+    @if (applied() || fee()) {
+      <div><span class="muted">Subtotal</span><span class="num">{{ subtotal() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+    }
+    @if (applied(); as a) {
+      <div class="text-ok">
+        <span class="ellipsis">{{ a.name }}</span>
+        <span class="num">{{ a.discount > 0 ? '−' + (a.discount | currency:'ZAR':'symbol-narrow':'1.0-2') : a.deliveryWaived ? 'Free delivery' : 'Free gift' }}</span>
+      </div>
+    }
+    @if (deliveryMethod() === 'delivery') {
+      <div><span class="muted">Delivery</span><span class="num">{{ chargedFee() ? (chargedFee() | currency:'ZAR':'symbol-narrow':'1.0-2') : 'Free' }}</span></div>
+    }
+    <div class="grand"><span>Total</span><span class="num">{{ total() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+  </div>
+</ng-template>

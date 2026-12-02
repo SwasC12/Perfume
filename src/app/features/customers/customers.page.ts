@@ -7,13 +7,16 @@ import { SheetComponent } from '../../shared/sheet.component';
 import { CustomerProfile, Order } from '../../models';
 import { addressText, initials, orderDate } from '../orders/order-util';
 import { LottieComponent } from '../../shared/lottie.component';
+import { SelectRowDirective, SelectionModel, plural } from '../../shared/selection';
+import { SelectionBarComponent } from '../../shared/selection-bar.component';
+import { UiService } from '../../core/ui.service';
 
 type CustomerRow = CustomerProfile & { orders: number; spent: number };
 type Sort = 'spent' | 'orders' | 'name';
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, RouterLink, CurrencyPipe, IconComponent, SheetComponent],
+  imports: [LottieComponent, RouterLink, CurrencyPipe, IconComponent, SheetComponent, SelectRowDirective, SelectionBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
 <div class="page">
@@ -51,7 +54,7 @@ type Sort = 'spent' | 'orders' | 'name';
     } @else {
       <div class="list">
         @for (c of visible(); track c.uid) {
-          <button type="button" class="list-item" (click)="selectedUid.set(c.uid)">
+          <button type="button" class="list-item" (click)="selectedUid.set(c.uid)" [kfSelectRow]="sel" [selectId]="c.uid">
             <span class="avatar">{{ ini(c.name || c.email) }}</span>
             <div class="li-main">
               <span class="li-title">{{ c.name || 'No name' }}</span>
@@ -69,6 +72,11 @@ type Sort = 'spent' | 'orders' | 'name';
       }
     }
   }
+
+  <kf-selection-bar [sel]="sel" [allIds]="visibleIds()" noun="customers">
+    <button type="button" class="sel-act" (click)="copy('phone')"><app-icon name="copy" [size]="20" /> Copy phone numbers</button>
+    <button type="button" class="sel-act" (click)="copy('email')"><app-icon name="copy" [size]="20" /> Copy emails</button>
+  </kf-selection-bar>
 
   @if (selected(); as c) {
     <kf-sheet [title]="c.name || 'Customer'" [subtitle]="c.email" size="wide" (closed)="selectedUid.set(null)">
@@ -160,4 +168,44 @@ export class CustomersPage {
   });
 
   onSearch(v: string): void { this.search.set(v); this.limit.set(100); }
+
+  // ---------------- Long-press multi-select ----------------
+  private readonly ui = inject(UiService);
+  readonly sel = new SelectionModel();
+  readonly visibleIds = computed(() => this.visible().map((c) => c.uid));
+
+  /** Copy the selected customers' phone numbers / emails, one per line. */
+  async copy(field: 'phone' | 'email'): Promise<void> {
+    const chosen = this.sel.pick(this.stats(), (c) => c.uid);
+    const values = [...new Set(chosen.map((c) => String(c[field] || '').trim()).filter(Boolean))];
+    const what = field === 'phone' ? 'phone number' : 'email';
+    if (!values.length) { this.ui.toast(`None of these customers have a ${what}`, 'info'); return; }
+    if (!(await copyText(values.join('\n')))) { this.ui.toast('Could not copy', 'err'); return; }
+    const missing = chosen.filter((c) => !String(c[field] || '').trim()).length;
+    this.ui.toast(`Copied ${plural(values.length, what)}${missing > 0 ? ` · ${missing} without` : ''}`, 'ok');
+    this.sel.clear();
+  }
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Older WebViews: fall back to a hidden textarea.
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
 }

@@ -8,7 +8,10 @@ import { UiService } from '../../core/ui.service';
 import { ScanService } from '../../core/scan.service';
 import { IconComponent } from '../../icon.component';
 import { SheetComponent } from '../../shared/sheet.component';
-import { cleanTags, tagCatalogue } from '../../shared/tag-input.component';
+import { TagInputComponent, cleanTags, tagCatalogue } from '../../shared/tag-input.component';
+import { LoaderComponent } from '../../shared/loader.component';
+import { SelectRowDirective, SelectionModel, plural, runEach } from '../../shared/selection';
+import { SelectionBarComponent } from '../../shared/selection-bar.component';
 import { STARTER_CATALOGUE } from '../../starter-catalogue';
 import { isCustomImage, productImage } from '../../product-image';
 import { Product, fromPrice, sizeOptions } from '../../models';
@@ -37,7 +40,10 @@ interface Row {
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, FormsModule, RouterLink, CurrencyPipe, IconComponent, SheetComponent],
+  imports: [
+    LottieComponent, FormsModule, RouterLink, CurrencyPipe, IconComponent, SheetComponent,
+    TagInputComponent, LoaderComponent, SelectRowDirective, SelectionBarComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './products.page.html',
   styleUrl: './products.page.scss',
@@ -112,6 +118,68 @@ export class ProductsPage {
     });
   });
   readonly visible = computed(() => this.filtered().slice(0, this.limit()));
+  readonly visibleIds = computed(() => this.visible().map((r) => r.p.id));
+
+  // ---------------- Long-press multi-select ----------------
+  readonly sel = new SelectionModel();
+  readonly bulkBusy = signal<string | null>(null);
+  readonly selectedProducts = computed(() => this.sel.pick(this.shop.products(), (p) => p.id));
+  readonly selHidden = computed(() => this.selectedProducts().filter((p) => !p.active).length);
+  readonly selLive = computed(() => this.selectedProducts().filter((p) => p.active).length);
+  readonly tagSheet = signal(false);
+  readonly newTags = signal<string[]>([]);
+  readonly allTags = computed(() => tagCatalogue(this.shop.products()).map((t) => t.tag));
+
+  async bulkActive(active: boolean): Promise<void> {
+    if (this.bulkBusy()) return;
+    const targets = this.selectedProducts().filter((p) => p.active !== active);
+    if (!targets.length) return;
+    const r = await runEach(targets, (p) => this.shop.updateProduct(p.id, { active }),
+      (d, t) => this.bulkBusy.set(`${active ? 'Showing' : 'Hiding'} ${d + 1} of ${t}…`));
+    this.bulkBusy.set(null);
+    this.finishBulk(r, active ? 'now live on the shop' : 'hidden from the shop');
+  }
+
+  openTagSheet(): void {
+    this.newTags.set([]);
+    this.tagSheet.set(true);
+  }
+
+  async bulkAddTags(): Promise<void> {
+    const add = cleanTags(this.newTags());
+    if (!add.length || this.bulkBusy()) return;
+    const targets = this.selectedProducts();
+    const r = await runEach(targets, (p) => {
+      const next = cleanTags([...(p.tags || []), ...add]);
+      // Nothing new for this one: skip the write.
+      if (next.length === cleanTags(p.tags).length) return;
+      return this.shop.updateProduct(p.id, { tags: next });
+    }, (d, t) => this.bulkBusy.set(`Tagging ${d + 1} of ${t}…`));
+    this.bulkBusy.set(null);
+    this.tagSheet.set(false);
+    this.finishBulk(r, 'tagged ' + add.join(', '));
+  }
+
+  async bulkDelete(): Promise<void> {
+    if (this.bulkBusy()) return;
+    const targets = this.selectedProducts();
+    if (!targets.length) return;
+    if (!(await this.ui.confirm({
+      title: `Delete ${plural(targets.length, 'product')}?`,
+      message: `Delete ${plural(targets.length, 'product')} (${targets.slice(0, 3).map((p) => p.name).join(', ')}${targets.length > 3 ? '…' : ''}) from the catalogue and the shop? This can't be undone. To take them off the shop for now, use Hide instead.`,
+      confirmLabel: `Delete ${targets.length}`,
+      danger: true,
+    }))) return;
+    const r = await runEach(targets, (p) => this.shop.deleteProduct(p.id), (d, t) => this.bulkBusy.set(`Deleting ${d + 1} of ${t}…`));
+    this.bulkBusy.set(null);
+    this.finishBulk(r, 'deleted');
+  }
+
+  private finishBulk(r: { ok: number; failed: number }, verb: string): void {
+    if (r.failed) this.ui.toast(`${plural(r.ok, 'product')} ${verb} · ${r.failed} failed`, 'err');
+    else this.ui.toast(`${plural(r.ok, 'product')} ${verb}`, 'ok');
+    this.sel.clear();
+  }
 
   readonly filters: { key: Filter; label: string }[] = [
     { key: 'all', label: 'All' },

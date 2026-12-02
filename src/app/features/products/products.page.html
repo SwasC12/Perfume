@@ -69,7 +69,7 @@
   } @else {
     <div class="list">
       @for (r of visible(); track r.p.id) {
-        <div class="list-item" [class.is-hidden]="!r.p.active">
+        <div class="list-item" [class.is-hidden]="!r.p.active" [kfSelectRow]="sel" [selectId]="r.p.id">
           <a class="pl-link" [routerLink]="['/products', r.p.id]">
             <img class="thumb" [src]="r.img" alt="" width="44" height="44" loading="lazy" decoding="async" (error)="hideImg($event)" />
             <div class="li-main">
@@ -110,7 +110,34 @@
       </button>
     }
   }
+
+  <kf-selection-bar [sel]="sel" [allIds]="visibleIds()" [busy]="bulkBusy()" noun="products">
+    @if (selHidden()) {
+      <button type="button" class="sel-act" (click)="bulkActive(true)"><app-icon name="eye" [size]="20" /> Show on shop</button>
+    }
+    @if (selLive()) {
+      <button type="button" class="sel-act" (click)="bulkActive(false)"><app-icon name="eye-off" [size]="20" /> Hide</button>
+    }
+    <button type="button" class="sel-act" (click)="openTagSheet()"><app-icon name="tag" [size]="20" /> Add tag</button>
+    <button type="button" class="sel-act danger" (click)="bulkDelete()"><app-icon name="trash" [size]="20" /> Delete</button>
+  </kf-selection-bar>
 </div>
+
+@if (tagSheet()) {
+  <kf-sheet title="Add tags" [subtitle]="'To ' + selectedProducts().length + ' selected product' + (selectedProducts().length === 1 ? '' : 's')" (closed)="tagSheet.set(false)">
+    <div class="field">
+      <label for="bulk-tags">Tags to add</label>
+      <kf-tag-input inputId="bulk-tags" [(tags)]="newTags" [suggestions]="allTags()" />
+      <p class="hint">Existing tags on each product are kept.</p>
+    </div>
+    <ng-container sheet-actions>
+      <button type="button" class="btn" (click)="tagSheet.set(false)">Cancel</button>
+      <button type="button" class="btn btn-primary" [disabled]="!newTags().length || !!bulkBusy()" (click)="bulkAddTags()">
+        @if (bulkBusy()) { <kf-loader [size]="18" inline /> Saving… } @else { Add to {{ selectedProducts().length }} }
+      </button>
+    </ng-container>
+  </kf-sheet>
+}
 
 @if (toolsOpen()) {
   <kf-sheet title="Product tools" subtitle="Bulk changes across the whole catalogue" size="wide" (closed)="toolsOpen.set(false)">

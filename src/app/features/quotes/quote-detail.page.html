@@ -1,0 +1,187 @@
+@if (quote(); as q) {
+<div class="page">
+  <header class="page-head compact">
+    <div>
+      <h1 class="page-title q-head-title">
+        <span class="mono">{{ q.number }}</span>
+        <span [class]="pill(status()!)" [attr.data-status]="attr(status()!)">{{ statusLabel[status()!] }}</span>
+      </h1>
+      <p class="page-sub">{{ q.customer?.name || (q.customer?.phone ? pretty(q.customer!.phone) : 'No customer') }} · {{ q.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}{{ expiry() ? ' · ' + expiry() : '' }}</p>
+    </div>
+    <div class="page-actions">
+      @if (editable()) {
+        <a class="btn" [routerLink]="['/quotes', q.id, 'edit']"><app-icon name="edit" [size]="16" /> Edit</a>
+      }
+      <button class="btn btn-icon" (click)="moreOpen.set(true)" aria-label="More actions"><app-icon name="more" [size]="18" /></button>
+    </div>
+  </header>
+
+  @if (status() === 'expired') {
+    <div class="notice warn"><app-icon name="alert" [size]="18" /><span>This quote expired on {{ date(q.validUntil) }}. Prices or stock may have changed: duplicate it for fresh prices, or record payment to honour it.</span></div>
+  }
+  @if (q.status === 'paid') {
+    <div class="notice ok"><app-icon name="check" [size]="18" /><span>Paid{{ q.paymentMethod ? ' by ' + q.paymentMethod : '' }}{{ q.paidAt ? ' on ' + date(q.paidAt) : '' }}. Convert it to an order to pack it.</span></div>
+  }
+  @if (q.status === 'converted' && q.orderId) {
+    <div class="notice ok"><app-icon name="receipt" [size]="18" /><span>Converted to order <a class="bold" [routerLink]="['/orders', q.orderId]">{{ q.orderReference || 'open' }}</a>.</span></div>
+  }
+
+  <div class="split">
+    <div class="stack">
+      <section class="card card-pad">
+        <div class="lines-q">
+          @for (i of bought(); track $index) {
+            <div class="q-line">
+              <div class="li-main">
+                <span class="bold ellipsis">{{ i.name }}</span>
+                <span class="tiny muted">{{ i.size ? i.size + ' · ' : '' }}{{ i.qty }} × {{ i.price | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+                @if (i.discount) { <span class="q-save">−{{ i.discount | currency:'ZAR':'symbol-narrow':'1.0-2' }} · {{ q.promotion?.name }}</span> }
+              </div>
+              <span class="q-amt num">
+                @if (i.discount) { <s class="faint">{{ i.price * i.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}</s> }
+                {{ lineTotal(i.price, i.qty, i.discount) | currency:'ZAR':'symbol-narrow':'1.0-2' }}
+              </span>
+            </div>
+          }
+          @for (g of giftLines(); track $index) {
+            <div class="q-line">
+              <div class="li-main">
+                <span class="bold ellipsis">{{ g.name }}</span>
+                <span class="tiny"><span class="pill ok plain">FREE GIFT</span> {{ g.size }} × {{ g.qty }}</span>
+              </div>
+              <span class="q-amt num text-ok">R0</span>
+            </div>
+          }
+        </div>
+        <div class="totals" style="margin-top:10px">
+          <div><span class="muted">Subtotal</span><span class="num">{{ q.subtotal | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+          @if (q.promotion; as p) {
+            <div class="text-ok"><span class="ellipsis">{{ p.name }}{{ p.code && p.code !== p.name ? ' (' + p.code + ')' : '' }}</span><span class="num">{{ p.amount ? '−' + (p.amount | currency:'ZAR':'symbol-narrow':'1.0-2') : p.deliveryWaived ? 'Free delivery' : 'Free gift' }}</span></div>
+          }
+          @if (q.deliveryMethod === 'delivery') {
+            <div><span class="muted">Delivery</span><span class="num">{{ chargedFee() ? (chargedFee() | currency:'ZAR':'symbol-narrow':'1.0-2') : 'Free' }}</span></div>
+          }
+          <div class="grand"><span>Total</span><span class="num">{{ q.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+        </div>
+      </section>
+      @if (q.notes) {
+        <section class="card card-pad"><p class="section-title muted">Notes</p><p class="small" style="white-space:pre-line">{{ q.notes }}</p></section>
+      }
+    </div>
+
+    <div class="stack">
+      <section class="card card-pad">
+        <dl class="kv">
+          <dt>Customer</dt>
+          <dd>{{ q.customer?.name || '—' }}@if (q.customer?.phone) { <br><span class="small muted">{{ pretty(q.customer!.phone) }}</span> }@if (q.customer?.email) { <br><span class="small muted">{{ q.customer!.email }}</span> }</dd>
+          <dt>{{ q.deliveryMethod === 'delivery' ? 'Delivery' : 'Collection' }}</dt>
+          <dd>{{ q.deliveryMethod === 'delivery' ? 'Delivered' : 'Collects in person' }}</dd>
+          <dt>Valid until</dt>
+          <dd>{{ date(q.validUntil) }}@if (expiry()) { <br><span class="small" [class.text-danger]="status() === 'expired'" [class.muted]="status() !== 'expired'">{{ expiry() }}</span> }</dd>
+          <dt>Created</dt>
+          <dd>{{ date(q.createdAt) }}</dd>
+          @if (q.paymentMethod) { <dt>Payment</dt><dd>{{ q.paymentMethod === 'card' ? 'Card' : 'Cash' }}</dd> }
+        </dl>
+      </section>
+      <section class="card card-pad">
+        <p class="section-title muted">History</p>
+        <ul class="q-hist">
+          @for (h of history(); track $index) {
+            <li><span>{{ h.note || statusLabel[h.status] }}</span><span class="tiny muted">{{ time(h.at) }}</span></li>
+          }
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <div class="action-bar">
+    @if (q.status !== 'cancelled' && q.status !== 'converted' && primary() !== 'send') {
+      <button class="btn" (click)="openSend()" [disabled]="!!busy()"><app-icon name="share" [size]="16" /> Send</button>
+    }
+    @if (primary() === 'pay' && q.status === 'sent') {
+      <button class="btn hide-phone" (click)="markAccepted()" [disabled]="!!busy()"><app-icon name="check" [size]="16" /> Accepted</button>
+    }
+    <button class="btn btn-primary grow2" (click)="runPrimary()" [disabled]="!!busy()">
+      @if (busy() === 'convert') { <kf-loader [size]="18" inline /> Converting… }
+      @else if (busy() === 'duplicate') { <kf-loader [size]="18" inline /> Copying… }
+      @else { {{ primaryLabel() }} }
+    </button>
+  </div>
+</div>
+
+<!-- More actions -->
+@if (moreOpen()) {
+  <kf-sheet [title]="q.number" subtitle="Quote actions" (closed)="moreOpen.set(false)">
+    <div class="more-list">
+      @if (q.status !== 'cancelled' && q.status !== 'converted') {
+        <button class="list-item" (click)="openSend()"><app-icon name="whatsapp" [size]="18" /><span class="li-main"><span class="li-title">Send / print quotation</span></span></button>
+      }
+      @if (q.status === 'draft' || q.status === 'sent' || (q.status === 'accepted' && status() === 'expired')) {
+        <button class="list-item" (click)="markAccepted()"><app-icon name="check" [size]="18" /><span class="li-main"><span class="li-title">Mark accepted</span></span></button>
+      }
+      @if (q.status !== 'paid' && q.status !== 'converted' && q.status !== 'cancelled') {
+        <button class="list-item" (click)="moreOpen.set(false); openPay()"><app-icon name="wallet" [size]="18" /><span class="li-main"><span class="li-title">Record payment</span></span></button>
+      }
+      @if (editable()) {
+        <a class="list-item" [routerLink]="['/quotes', q.id, 'edit']"><app-icon name="edit" [size]="18" /><span class="li-main"><span class="li-title">Edit items</span></span></a>
+      }
+      <button class="list-item" (click)="duplicate()"><app-icon name="copy" [size]="18" /><span class="li-main"><span class="li-title">Duplicate</span><span class="li-sub">New draft with fresh validity</span></span></button>
+      @if (q.status !== 'cancelled' && q.status !== 'converted') {
+        <button class="list-item text-danger" (click)="cancelQuote()"><app-icon name="x" [size]="18" /><span class="li-main"><span class="li-title">Cancel quote</span></span></button>
+      }
+      @if (q.status === 'draft') {
+        <button class="list-item text-danger" (click)="deleteDraft()"><app-icon name="trash" [size]="18" /><span class="li-main"><span class="li-title">Delete draft</span></span></button>
+      }
+    </div>
+  </kf-sheet>
+}
+
+<!-- Record payment -->
+@if (payOpen()) {
+  <kf-sheet title="Record payment" [subtitle]="q.number + (q.customer?.name ? ' · ' + q.customer!.name : '')" (closed)="payOpen.set(false)">
+    <div class="stack">
+      <div class="pay-total">
+        <span class="muted small">Amount</span>
+        <strong class="num">{{ q.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</strong>
+      </div>
+      <div class="pay-method" role="radiogroup" aria-label="Payment method">
+        <button type="button" role="radio" [attr.aria-checked]="payMethod() === 'cash'" [class.on]="payMethod() === 'cash'" (click)="payMethod.set('cash')"><app-icon name="wallet" [size]="20" /> Cash</button>
+        <button type="button" role="radio" [attr.aria-checked]="payMethod() === 'card'" [class.on]="payMethod() === 'card'" (click)="payMethod.set('card')"><app-icon name="zap" [size]="20" /> Card</button>
+      </div>
+      <p class="tiny muted center">Card or cash only. Stock and promotions are taken when you convert it to an order.</p>
+    </div>
+    <ng-container sheet-actions>
+      <button type="button" class="btn" (click)="payOpen.set(false)">Back</button>
+      <button type="button" class="btn btn-primary grow2" (click)="recordPayment()" [disabled]="!!busy()">
+        @if (busy() === 'pay') { <kf-loader [size]="18" inline /> Saving… } @else { <app-icon name="check" [size]="18" /> Mark paid }
+      </button>
+    </ng-container>
+  </kf-sheet>
+}
+
+<!-- Quotation document -->
+@if (docOpen()) {
+  <kf-sheet size="full" title="Quotation" [subtitle]="q.number + (q.customer?.phone ? ' · ' + pretty(q.customer!.phone) : '')" (closed)="docOpen.set(false)">
+    <div class="doc-preview">
+      @if (docPreview(); as html) { <div [innerHTML]="html"></div> } @else { <kf-loader label="Preparing quotation…" /> }
+    </div>
+    <ng-container sheet-actions>
+      @if (q.customer?.phone) {
+        <button class="btn btn-primary" [disabled]="!!busy()" (click)="docAction('whatsapp')"><app-icon name="whatsapp" [size]="16" /> {{ busy() === 'whatsapp' ? 'Preparing…' : 'WhatsApp' }}</button>
+      }
+      <button class="btn" [class.btn-primary]="!q.customer?.phone" [disabled]="!!busy()" (click)="docAction('share')"><app-icon name="share" [size]="16" /> {{ busy() === 'share' ? 'Preparing…' : 'Share' }}</button>
+      <button class="btn" [disabled]="!!busy()" (click)="docAction('print')"><app-icon name="printer" [size]="16" /> {{ busy() === 'print' ? 'Preparing…' : 'Print' }}</button>
+    </ng-container>
+  </kf-sheet>
+}
+} @else if (!svc.loaded()) {
+  <kf-loader label="Loading quote…" />
+} @else {
+  <div class="page">
+    <div class="empty">
+      <h3>Quote not found</h3>
+      <p>It may have been deleted.</p>
+      <a class="btn" routerLink="/quotes">Back to quotes</a>
+    </div>
+  </div>
+}

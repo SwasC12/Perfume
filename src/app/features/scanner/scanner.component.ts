@@ -73,6 +73,23 @@ function prettyFormat(f?: string): string {
   };
   return map[k] ?? (k ? k : '');
 }
+/** What Hunt is looking for. `order` is missing only if it isn't in the loaded orders. */
+interface HuntTarget {
+  ref: string;
+  id?: string;
+  order?: Order;
+}
+
+/** Hunt compare key: strip KF-ORDER:, trim, uppercase. */
+function huntKey(code: string): string {
+  return String(code || '').trim().replace(/^KF-ORDER:/i, '').trim().toUpperCase();
+}
+
+/** After "set target from next scan", ignore that same slip for this long. */
+const HUNT_GRACE_MS = 2500;
+/** Open orders = still to go out. */
+const HUNT_OPEN: Order['status'][] = ['paid', 'fulfilled'];
+
 const MODES: { key: ScanMode; label: string; hint: string }[] = [
   { key: 'lookup', label: 'Lookup', hint: 'Scan anything to see what it is' },
   { key: 'receive', label: 'Receive', hint: 'Each scan adds +1 to stock' },
@@ -312,6 +329,7 @@ export class ScannerComponent implements AfterViewInit, OnDestroy {
       return;
     }
     const mode = purpose === 'tab' ? this.mode() : 'lookup';
+    if (purpose === 'tab' && mode === 'lookup' && this.huntOn() && this.huntScan(code)) return;
     if (mode === 'receive' || mode === 'count') return this.stockScan(code);
     if (mode === 'pack') return this.packScan(code);
 
@@ -592,8 +610,234 @@ export class ScannerComponent implements AfterViewInit, OnDestroy {
     } else if (e.key.length === 1) {
       this.wedgeBuf += e.key;
     } else if (e.key === 'Escape') {
-      this.close();
+      if (this.huntFound()) this.huntDone();
+      else if (this.huntPickerOpen()) this.huntPickerOpen.set(false);
+      else this.close();
     }
+  }
+
+  // ------------------------------------------------------ lookup: hunt
+  // Set a target order, then rapid-scan a pile of slips until it turns up.
+
+  readonly huntOn = signal(false);
+  /** Hunt is showing (it lives inside Lookup on the scanner tab). */
+  readonly hunting = computed(() => this.huntOn() && this.purpose() === 'tab' && this.mode() === 'lookup');
+  readonly huntTarget = signal<HuntTarget | null>(null);
+  /** "Set target from next scan" is armed. */
+  readonly huntArm = signal(false);
+  readonly huntChecked = signal(0);
+  /** Last slip that wasn't it (shown under the target). */
+  readonly huntLast = signal<string | null>(null);
+  readonly huntFound = signal<Order | null>(null);
+  readonly huntError = signal<string | null>(null);
+  readonly huntPickerOpen = signal(false);
+  readonly huntQuery = signal('');
+  readonly huntShipped = signal(false);
+  huntRef = '';
+  private huntSeen = new Set<string>();
+  private huntGraceUntil = 0;
+
+  readonly huntOpenOrders = computed(() => {
+    const q = this.huntQuery().trim().toLowerCase();
+    const list = this.shop.orders().filter((o) => HUNT_OPEN.includes(o.status));
+    const hits = q
+      ? list.filter((o) => [o.reference, o.customer?.name, o.customer?.email, o.customer?.phone]
+        .some((v) => String(v || '').toLowerCase().includes(q)))
+      : list;
+    return hits.slice(0, 100);
+  });
+
+  itemCount(o: Order | undefined): number {
+    return o?.items?.reduce((n, i) => n + i.qty, 0) ?? 0;
+  }
+
+  startHunt(): void {
+    this.huntOn.set(true);
+    this.huntError.set(null);
+    this.result.set(null);
+    SoundManager.vibrate('button');
+  }
+
+  stopHunt(): void {
+    this.huntOn.set(false);
+    this.huntArm.set(false);
+    this.huntFound.set(null);
+    this.huntPickerOpen.set(false);
+    this.clearHuntTarget();
+    SoundManager.vibrate('button');
+  }
+
+  /** × on the target: stop hunting for it, stay in Hunt to set the next one. */
+  clearHuntTarget(): void {
+    this.huntTarget.set(null);
+    this.huntChecked.set(0);
+    this.huntLast.set(null);
+    this.huntError.set(null);
+    this.huntShipped.set(false);
+    this.huntSeen.clear();
+    this.lastText = '';
+  }
+
+  /** Typed reference / order id, or a scanned slip → target (null if it can't be one). */
+  private resolveHunt(input: string): HuntTarget | null {
+    const key = huntKey(input);
+    if (!key) return null;
+    const refs = key.startsWith('KF-') ? [key] : [key, 'KF-' + key];
+    const order = this.shop.orders().find((o) =>
+      refs.includes(String(o.reference || '').toUpperCase()) || String(o.id).toUpperCase() === key);
+    if (order) return { ref: order.reference, id: order.id, order };
+    const ref = refs[refs.length - 1];
+    return /^KF-[A-Z0-9]{4,}$/.test(ref) ? { ref } : null;
+  }
+
+  private setHuntTarget(t: HuntTarget): void {
+    this.clearHuntTarget();
+    this.huntTarget.set(t);
+    this.huntArm.set(false);
+    this.huntPickerOpen.set(false);
+    this.huntError.set(t.order ? null : t.ref + ' isn’t in the loaded orders. Hunting for the code anyway.');
+  }
+
+  submitHuntRef(): void {
+    const t = this.resolveHunt(this.huntRef);
+    if (!t) {
+      this.huntError.set('That isn’t an order reference. Try KF-ABCDE.');
+      SoundManager.feedback('scanError');
+      return;
+    }
+    this.huntRef = '';
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    this.setHuntTarget(t);
+    SoundManager.vibrate('button');
+  }
+
+  pickHunt(o: Order): void {
+    this.setHuntTarget({ ref: o.reference, id: o.id, order: o });
+    this.huntQuery.set('');
+    SoundManager.vibrate('button');
+  }
+
+  armHuntFromScan(): void {
+    const next = !this.huntArm();
+    this.huntArm.set(next);
+    this.huntError.set(null);
+    if (next) this.trigger();
+  }
+
+  private huntMatches(key: string, t: HuntTarget): boolean {
+    return key === t.ref.toUpperCase() || (!!t.id && key === t.id.toUpperCase());
+  }
+
+  /**
+   * Every code while hunting (camera, volume trigger, wedge, typed). Returns
+   * false to let normal lookup handle it (Hunt open but no target yet).
+   */
+  private huntScan(code: string): boolean {
+    if (this.huntFound() || this.huntPickerOpen()) return true;
+    const now = Date.now();
+    if (this.huntArm()) {
+      const t = this.resolveHunt(code);
+      if (!t) {
+        this.huntError.set('That isn’t an order slip. Scan the QR on a slip.');
+        SoundManager.feedback('scanError');
+        this.pulse('err');
+        return true;
+      }
+      this.setHuntTarget(t);
+      this.huntGraceUntil = now + HUNT_GRACE_MS;
+      SoundManager.feedback('scanSuccess');
+      this.pulse('ok');
+      if (!this.continuous()) { clearTimeout(this.beamTimer); this.armed.set(false); }
+      return true;
+    }
+    const t = this.huntTarget();
+    if (!t) return false;
+    const key = huntKey(code);
+    if (this.huntMatches(key, t)) {
+      if (now < this.huntGraceUntil) return true; // still the slip it was set from
+      this.onHuntFound(t, code);
+      return true;
+    }
+    if (this.huntSeen.has(key)) return true; // slip already checked: ignore silently
+    this.huntSeen.add(key);
+    this.huntChecked.update((n) => n + 1);
+    const other = this.resolveHunt(code)?.order;
+    const label = other
+      ? `${other.reference} · ${other.customer?.name || 'Customer'}`
+      : key.length > 32 ? key.slice(0, 32) + '…' : key;
+    this.huntLast.set(label);
+    this.history.update((h) => [
+      { kind: 'err' as ResultKind, code, at: now, format: this.lastFormat || undefined, title: 'Not it', sub: label },
+      ...h,
+    ].slice(0, 200));
+    SoundManager.feedback('duplicate');
+    this.pulse('err');
+    if (!this.continuous()) { clearTimeout(this.beamTimer); this.armed.set(false); }
+    return true;
+  }
+
+  private onHuntFound(t: HuntTarget, code: string): void {
+    const order = this.shop.orders().find((o) => o.id === t.id || o.reference === t.ref) ?? t.order
+      ?? ({ id: t.ref, reference: t.ref, customer: { name: '' }, items: [], total: 0, status: 'pending' } as unknown as Order);
+    clearTimeout(this.beamTimer);
+    this.huntShipped.set(false);
+    this.huntError.set(null);
+    this.huntFound.set(order);
+    this.pulse('ok');
+    this.history.update((h) => [
+      { kind: 'ok' as ResultKind, code, at: Date.now(), format: this.lastFormat || undefined, order: this.huntKnown(order) ? order : undefined,
+        title: 'FOUND ' + order.reference, sub: `${order.customer?.name || 'Customer'} · after ${this.huntChecked()} checked` },
+      ...h,
+    ].slice(0, 200));
+    SoundManager.play('orderCompleted');
+    const p = SoundManager.settings;
+    if (p.vibration && p.vibrateScanner) {
+      try { navigator.vibrate?.([220, 90, 220, 90, 380]); } catch { /* ignore */ }
+    }
+    if (!this.continuous()) this.armed.set(false);
+  }
+
+  /** False when hunting for a code that isn't in the loaded orders. */
+  huntKnown(o: Order): boolean {
+    return this.shop.orders().some((x) => x.id === o.id);
+  }
+
+  huntOpen(): void {
+    const o = this.huntFound();
+    if (o && this.huntKnown(o)) this.open({ kind: 'ok', code: '', at: Date.now(), title: o.reference, sub: '', order: o });
+  }
+
+  /** Reuses markShipped, then reflects the outcome in the FOUND overlay. */
+  async huntShip(): Promise<void> {
+    const o = this.huntFound();
+    if (!o || !this.canShip(o) || this.busy()) return;
+    await this.markShipped({ kind: 'ok', code: '', at: Date.now(), title: o.reference, sub: o.customer?.name || '', order: o });
+    const r = this.result();
+    this.result.set(null);
+    if (r?.kind === 'ok' && r.order?.status === 'shipped') {
+      this.huntFound.set({ ...o, status: 'shipped' });
+      this.huntShipped.set(true);
+    } else {
+      this.huntError.set('Could not mark ' + o.reference + ' shipped. Are you signed in?');
+    }
+  }
+
+  /** Clear the target, stay in Hunt with the camera running. */
+  huntNext(): void {
+    this.huntFound.set(null);
+    this.clearHuntTarget();
+    SoundManager.vibrate('button');
+  }
+
+  /** Close FOUND and leave Hunt. */
+  huntDone(): void {
+    this.stopHunt();
+  }
+
+  private pulse(kind: ResultKind): void {
+    this.flash.set(kind);
+    clearTimeout(this.flashTimer);
+    this.flashTimer = setTimeout(() => this.flash.set(null), 380);
   }
 
   // -------------------------------------------------------------- actions
