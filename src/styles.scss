@@ -424,11 +424,14 @@ html.kf-native-scan app-scanner, html.kf-native-scan app-scanner * { visibility:
 /* ===================================================================== motion
    Calm, quick, and only transform/opacity (GPU). All of it switches off with
    the system "reduce motion" setting (rule at the end of this section). */
-.page { animation: kfPageIn .28s var(--ease) both; }
+/* fill-mode "backwards" (not "both"): no transform is left on .page after the
+   animation, otherwise fixed bars inside it (selection bar, till checkout
+   bar) would stick to the page instead of the screen. */
+.page { animation: kfPageIn .28s var(--ease) backwards; }
 @keyframes kfPageIn { from { opacity: 0; transform: translateY(8px); } }
 
 .list > .list-item, .grid > .card, .grid-2 > .card, .grid-3 > .card, .grid-4 > .card {
-  animation: kfItemIn .32s var(--ease) both;
+  animation: kfItemIn .32s var(--ease) backwards;
 }
 .list > .list-item:nth-child(2), .grid > .card:nth-child(2), .grid-4 > .card:nth-child(2) { animation-delay: .02s; }
 .list > .list-item:nth-child(3), .grid > .card:nth-child(3), .grid-4 > .card:nth-child(3) { animation-delay: .04s; }
