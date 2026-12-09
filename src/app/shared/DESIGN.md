@@ -28,7 +28,8 @@ then tablet (>=768px) and laptop (>=1200px, permanent sidebar).
   always inside `@if`. Footer buttons go in `<ng-container sheet-actions>`.
   `size="wide"` for big forms, `size="full"` for previews. It handles Back.
 - Icons: `<app-icon name="..." [size]="18" />` (see icon.component.ts for names).
-- Money: `CurrencyPipe` → `{{ x | currency:'ZAR':'symbol-narrow':'1.0-2' }}`.
+- Money: `MoneyPipe` (shared/money.pipe.ts) → `{{ x | money }}` = R1 234.50 (R450 when whole),
+  `| money:0` for rounded summaries; in TS use `formatMoney(x)`. Don't use CurrencyPipe.
 
 ## Page skeleton
 

@@ -28,6 +28,12 @@
 
 .side-nav { flex: 1; overflow-y: auto; padding: 4px 10px 12px; display: flex; flex-direction: column; gap: 1px; overscroll-behavior: contain; }
 .side-group { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); padding: 14px 10px 6px; }
+.side-group-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: none; cursor: pointer; font-family: var(--font); border-radius: 8px; }
+.side-group-btn:hover { color: var(--muted); }
+.side-group-btn > span:first-child { flex: 1; text-align: left; }
+.side-group-btn .badge { margin-right: 6px; letter-spacing: 0; }
+.side-group-btn app-icon { transition: transform .15s; }
+.side-group-btn app-icon.turned { transform: rotate(-90deg); }
 .side-link {
   display: flex; align-items: center; gap: 12px; width: 100%;
   height: 40px; padding: 0 10px; border-radius: 10px; border: 0; background: none;

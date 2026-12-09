@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
+import { MoneyPipe, formatMoney } from '../../shared/money.pipe';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ShopAdminService } from '../../shop-admin.service';
@@ -44,7 +45,7 @@ const VALID_DAYS = 14;
  */
 @Component({
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, NgTemplateOutlet, IconComponent, SheetComponent, LoaderComponent, LottieComponent, CustomerPickerComponent],
+  imports: [FormsModule, MoneyPipe, NgTemplateOutlet, IconComponent, SheetComponent, LoaderComponent, LottieComponent, CustomerPickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './quote-edit.page.html',
   styleUrls: ['../pos/pos.page.scss', './quote-edit.page.scss'],
@@ -259,7 +260,7 @@ export class QuoteEditPage implements OnInit, OnDestroy {
   /** "Collection · valid until 16 Dec" for the details row. */
   readonly detailsSummary = computed(() => {
     const until = fromDateInput(this.validUntil());
-    const bits = [this.deliveryMethod() === 'delivery' ? 'Delivery ' + (this.fee() ? 'R' + this.fee() : 'free') : 'Collection'];
+    const bits = [this.deliveryMethod() === 'delivery' ? 'Delivery ' + (this.fee() ? formatMoney(this.fee()) : 'free') : 'Collection'];
     bits.push(until ? 'valid until ' + new Date(until).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' }) : 'no expiry date');
     if (this.notes().trim()) bits.push('note');
     return bits.join(' · ');

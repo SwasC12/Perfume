@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { MoneyPipe, formatMoney } from '../../shared/money.pipe';
 import { Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ShopAdminService } from '../../shop-admin.service';
 import { UiService } from '../../core/ui.service';
 import { IconComponent } from '../../icon.component';
 import { SheetComponent } from '../../shared/sheet.component';
+import { LottieComponent } from '../../shared/lottie.component';
 import { LoaderComponent } from '../../shared/loader.component';
 import { Quote, QuoteStatus, sizeOptions } from '../../models';
 import {
@@ -23,7 +24,7 @@ type PayMethod = 'cash' | 'card';
  */
 @Component({
   standalone: true,
-  imports: [RouterLink, CurrencyPipe, IconComponent, SheetComponent, LoaderComponent],
+  imports: [RouterLink, MoneyPipe, IconComponent, SheetComponent, LoaderComponent, LottieComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './quote-detail.page.html',
   styles: [`
@@ -343,7 +344,7 @@ export class QuoteDetailPage implements OnInit, OnDestroy {
   }
 
   lineTotal(price: number, qty: number, discount?: number): number { return price * qty - (discount || 0); }
-  private money(v: number): string { return 'R' + (Math.round(v * 100) / 100).toFixed(2); }
+  private money(v: number): string { return formatMoney(v, 2); }
   time(ms: number): string {
     return new Date(ms).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }

@@ -236,7 +236,7 @@ export class OilsPage {
     const oil = this.svc.oils().find((o) => o.id === id);
     if (!oil) return;
     const ok = await this.ui.confirm({
-      title: 'Delete oil',
+      title: 'Delete oil?',
       message: `Delete "${oil.name}" from your oils?`,
       confirmLabel: 'Delete',
       danger: true,

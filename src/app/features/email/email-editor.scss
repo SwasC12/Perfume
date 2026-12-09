@@ -1,0 +1,22 @@
+/* Shared by the template and newsletter editors: tabs on phones/tablets,
+   editor + live preview side by side on a laptop. */
+.ed { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.ed-tabs { margin-bottom: 12px; }
+.pane { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@media (max-width: 1199px) {
+  .pane:not(.on) { display: none; }
+}
+@media (min-width: 1200px) {
+  .ed { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ed-tabs { display: none; }
+  .pv-pane { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
+}
+.vars { display: flex; flex-direction: column; gap: 6px; }
+.vars .chips { flex-wrap: wrap; overflow: visible; }
+.vars .chip { font-size: 12.5px; padding: 4px 10px; }
+.vars-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.sample-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.more { display: flex; gap: 8px; flex-wrap: wrap; }
+.stats { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stats .stat-value { font-size: 20px; }
+.page-title .pill { flex: none; }

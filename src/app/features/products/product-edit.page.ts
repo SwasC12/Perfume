@@ -12,7 +12,7 @@ import { imageFromFile } from '../../cloudinary';
 import { PRODUCT_SIZE_KEYS, PRODUCT_SIZE_LABELS, Product, ProductSize, ProductSizeKey } from '../../models';
 import { LottieComponent } from '../../shared/lottie.component';
 import {
-  hideBrokenImg, isDataUrl, isSellable, loadBulkPrices, marginLabel, notifyPendingRestock, numOrNull, pendingRestockCount,
+  hideBrokenImg, isDataUrl, isSellable, loadBulkPrices, looksCopiedFromRumi, marginLabel, notifyPendingRestock, numOrNull, pendingRestockCount,
 } from './product-util';
 
 interface ProductSizeForm {
@@ -86,6 +86,7 @@ export class ProductEditPage {
   readonly marginLabel = marginLabel;
   readonly isDataUrl = isDataUrl;
   readonly hideImg = hideBrokenImg;
+  readonly rumiCopy = looksCopiedFromRumi;
 
   /** The editable model. Mutated in place by ngModel; `touch()` after async changes. */
   readonly form = signal<ProductForm | null>(null);

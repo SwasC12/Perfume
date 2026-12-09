@@ -1,4 +1,5 @@
 import { EmailService } from '../../email.service';
+import { formatMoney } from '../../shared/money.pipe';
 import { Product, sizeAvailable, sizeOptions } from '../../models';
 import { ShopAdminService } from '../../shop-admin.service';
 
@@ -14,7 +15,7 @@ export async function notifyPendingRestock(
   const reqs = shop.restockRequests().filter((r) => r.productId === productId && !r.notified);
   let sent = 0;
   for (const r of reqs) {
-    try { await email.restock(r.email, productName); await shop.markRestockNotified(r.id); sent++; } catch { /* skip */ }
+    try { await email.restock(r.email, productName, productId); await shop.markRestockNotified(r.id); sent++; } catch { /* skip */ }
   }
   return sent;
 }
@@ -67,11 +68,25 @@ export function marginLabel(price: number | null, cost: number | null): string {
   const pr = Number(price) || 0, c = Number(cost) || 0;
   if (!pr) return '—';
   const profit = pr - c;
-  return `R${profit.toFixed(0)} profit (${Math.round((profit / pr) * 100)}%)`;
+  return `${formatMoney(profit, 0)} profit (${Math.round((profit / pr) * 100)}%)`;
 }
 
 export function isDataUrl(s: string | undefined): boolean { return !!s && s.startsWith('data:'); }
 
 export function hideBrokenImg(ev: Event): void {
   (ev.target as HTMLImageElement).style.visibility = 'hidden';
+}
+
+/**
+ * Text that looks copied from Rumi's oil listings ("perfume oil", "50ml to 1
+ * litre", "alcohol-free" …). Kaua sells sprays, so these need rewriting.
+ */
+const RUMI_COPY = /perfume\s+oils?|\boils?\b|50\s*ml\s+to\s+1\s*lit(?:re|er)|alcohol[\s-]*free/i;
+
+export function looksCopiedFromRumi(text: string | null | undefined): boolean {
+  return !!text && RUMI_COPY.test(text);
+}
+
+export function hasRumiDescription(p: { description?: string; longDescription?: string }): boolean {
+  return looksCopiedFromRumi(p.description) || looksCopiedFromRumi(p.longDescription);
 }

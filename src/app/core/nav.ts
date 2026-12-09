@@ -3,37 +3,42 @@ export interface NavItem {
   path: string;
   label: string;
   icon: string;
-  group: 'shop' | 'manage' | 'personal';
+  group: 'sell' | 'catalogue' | 'customers' | 'business' | 'personal';
   admin: boolean;
 }
 
 export const NAV: NavItem[] = [
-  { path: 'dashboard', label: 'Dashboard', icon: 'home', group: 'shop', admin: true },
-  { path: 'orders', label: 'Orders', icon: 'receipt', group: 'shop', admin: true },
-  { path: 'pos', label: 'Point of sale', icon: 'wallet', group: 'shop', admin: true },
-  { path: 'quotes', label: 'Quotes', icon: 'edit', group: 'shop', admin: true },
-  { path: 'scan', label: 'Scanner', icon: 'qr', group: 'shop', admin: true },
-  { path: 'display', label: 'Customer display', icon: 'eye', group: 'shop', admin: true },
-  { path: 'products', label: 'Products', icon: 'package', group: 'shop', admin: true },
-  { path: 'customers', label: 'Customers', icon: 'users', group: 'shop', admin: true },
+  { path: 'dashboard', label: 'Dashboard', icon: 'home', group: 'sell', admin: true },
+  { path: 'pos', label: 'Point of sale', icon: 'wallet', group: 'sell', admin: true },
+  { path: 'quotes', label: 'Quotes', icon: 'edit', group: 'sell', admin: true },
+  { path: 'orders', label: 'Orders', icon: 'receipt', group: 'sell', admin: true },
+  { path: 'scan', label: 'Scanner', icon: 'qr', group: 'sell', admin: true },
+  { path: 'display', label: 'Customer display', icon: 'eye', group: 'sell', admin: true },
 
-  { path: 'promotions', label: 'Promotions', icon: 'percent', group: 'manage', admin: true },
-  { path: 'referrals', label: 'Referrals', icon: 'star', group: 'manage', admin: true },
-  { path: 'reviews', label: 'Reviews', icon: 'edit', group: 'manage', admin: true },
-  { path: 'budget', label: 'Budget', icon: 'chart', group: 'manage', admin: true },
-  { path: 'storefront', label: 'Storefront', icon: 'store', group: 'manage', admin: true },
-  { path: 'images', label: 'Images', icon: 'image', group: 'manage', admin: true },
-  { path: 'settings', label: 'Settings', icon: 'settings', group: 'manage', admin: true },
+  { path: 'products', label: 'Products', icon: 'package', group: 'catalogue', admin: true },
+  { path: 'promotions', label: 'Promotions', icon: 'percent', group: 'catalogue', admin: true },
+  { path: 'reviews', label: 'Reviews', icon: 'star', group: 'catalogue', admin: true },
+
+  { path: 'customers', label: 'Customers', icon: 'users', group: 'customers', admin: true },
+  { path: 'referrals', label: 'Referrals', icon: 'share', group: 'customers', admin: true },
+
+  { path: 'budget', label: 'Budget', icon: 'chart', group: 'business', admin: true },
+  { path: 'storefront', label: 'Storefront', icon: 'store', group: 'business', admin: true },
+  { path: 'emails', label: 'Emails', icon: 'cloud', group: 'business', admin: true },
+  { path: 'settings', label: 'Settings', icon: 'settings', group: 'business', admin: true },
 
   { path: 'oils', label: 'My oils', icon: 'droplet', group: 'personal', admin: false },
   { path: 'wishlist', label: 'Wishlist', icon: 'star', group: 'personal', admin: false },
   { path: 'rumi', label: 'Buy from Rumi', icon: 'bag', group: 'personal', admin: false },
 ];
 
-export const NAV_GROUPS: { key: NavItem['group']; label: string }[] = [
-  { key: 'shop', label: 'Shop' },
-  { key: 'manage', label: 'Manage' },
-  { key: 'personal', label: 'Personal' },
+/** Sidebar groups. `collapsible` groups start closed (open/closed is remembered per device). */
+export const NAV_GROUPS: { key: NavItem['group']; label: string; collapsible?: boolean }[] = [
+  { key: 'sell', label: 'Sell' },
+  { key: 'catalogue', label: 'Catalogue' },
+  { key: 'customers', label: 'Customers' },
+  { key: 'business', label: 'Business' },
+  { key: 'personal', label: 'Personal', collapsible: true },
 ];
 
 /** Title shown in the phone top bar for a URL. */
@@ -49,6 +54,7 @@ export function titleFor(url: string): string {
   }
   if (seg[0] === 'quotes' && seg[1]) return seg[1] === 'new' ? 'New quote' : seg[2] === 'edit' ? 'Edit quote' : 'Quote';
   if (seg[0] === 'login') return 'Sign in';
-  if (seg[0] === 'sync') return 'Sync';
+  if (seg[0] === 'sync') return 'Sync devices';
+  if (seg[0] === 'images') return 'Placeholder images';
   return NAV.find((n) => n.path === seg[0])?.label ?? 'Kaua Tracker';
 }

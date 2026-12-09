@@ -4,6 +4,7 @@
  *
  * No maths lives here — prices always come from ../../promotions/engine.ts.
  */
+import { formatMoney } from '../../shared/money.pipe';
 import {
   ApplyTo, Condition, ConditionField, ConditionGroup, Gift, Operator, Promotion, PromoState, PromoStatus, Reward, Selector,
   customerKey, fmtDay, promoStatus,
@@ -624,10 +625,7 @@ export function customerDirectory(profiles: CustomerProfile[], orders: Order[]):
 
 // ---------------------------------------------------------- summaries
 
-const rand = (v: number | null | undefined): string => {
-  const n = Number(v) || 0;
-  return 'R' + (Number.isInteger(n) ? String(n) : n.toFixed(2));
-};
+const rand = (v: number | null | undefined): string => formatMoney(Number(v) || 0);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 export type NameOf = (id: string) => string | undefined;

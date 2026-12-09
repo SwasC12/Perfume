@@ -146,7 +146,7 @@ export class ReviewsPage {
   async approve(r: Review): Promise<void> {
     this.busy.set(r.id);
     try { await this.shop.approveReview(r); this.ui.toast('Review approved', 'ok'); }
-    catch { this.ui.toast('Approve failed — signed in?', 'err'); }
+    catch { this.ui.toast('Approve failed — are you signed in?', 'err'); }
     finally { this.busy.set(null); }
   }
 

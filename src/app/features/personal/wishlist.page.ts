@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { MoneyPipe } from '../../shared/money.pipe';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { WishlistItem } from '../../models';
@@ -25,7 +25,7 @@ const emptyForm = (): WishForm => ({ name: '', price: null, imageUrl: '', permal
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, FormsModule, RouterLink, CurrencyPipe, IconComponent, SheetComponent, SelectRowDirective, SelectionBarComponent],
+  imports: [LottieComponent, FormsModule, RouterLink, MoneyPipe, IconComponent, SheetComponent, SelectRowDirective, SelectionBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -72,7 +72,7 @@ const emptyForm = (): WishForm => ({ name: '', price: null, imageUrl: '', permal
               <button type="button" class="li-main as-btn" (click)="openEdit(i)">
                 <span class="li-title"><span class="ellipsis">{{ i.name }}</span></span>
                 <span class="li-sub">
-                  @if (i.price != null) { from <strong>{{ i.price | currency:'ZAR':'symbol-narrow':'1.0-2' }}</strong> } @else { No price }
+                  @if (i.price != null) { from <strong>{{ i.price | money }}</strong> } @else { No price }
                 </span>
                 @if (i.notes) { <span class="li-sub">{{ i.notes }}</span> }
               </button>
@@ -200,7 +200,7 @@ export class WishlistPage {
 
   async remove(i: WishlistItem): Promise<void> {
     const ok = await this.ui.confirm({
-      title: 'Remove from wishlist',
+      title: 'Remove from wishlist?',
       message: `Remove "${i.name}" from your wishlist?`,
       confirmLabel: 'Remove',
       danger: true,

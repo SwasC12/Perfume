@@ -1,4 +1,5 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
+import { MoneyPipe } from '../../shared/money.pipe';
 import {
   AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, HostListener, NgZone, OnDestroy, ViewChild,
   computed, inject, input, output, signal,
@@ -100,7 +101,7 @@ const MODES: { key: ScanMode; label: string; hint: string }[] = [
 @Component({
   selector: 'app-scanner',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, IconComponent],
+  imports: [FormsModule, MoneyPipe, DatePipe, IconComponent],
   templateUrl: './scanner.component.html',
   styleUrl: './scanner.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

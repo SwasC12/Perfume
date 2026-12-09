@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { MoneyPipe, formatMoney } from '../../shared/money.pipe';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ShopAdminService } from '../../shop-admin.service';
@@ -17,10 +17,10 @@ import { isCustomImage, productImage } from '../../product-image';
 import { Product, fromPrice, sizeOptions } from '../../models';
 import { LottieComponent } from '../../shared/lottie.component';
 import {
-  LOW_STOCK, hideBrokenImg, notifyPendingRestock, numOrNull, pendingRestockCount, productInStock, trackedStock,
+  LOW_STOCK, hasRumiDescription, hideBrokenImg, notifyPendingRestock, numOrNull, pendingRestockCount, productInStock, trackedStock,
 } from './product-util';
 
-type Filter = 'all' | 'low' | 'out' | 'hidden' | 'waiting' | 'gender';
+type Filter = 'all' | 'low' | 'out' | 'hidden' | 'waiting' | 'gender' | 'rumi';
 type BulkKey = 'size30' | 'size50' | 'size100';
 
 interface Row {
@@ -35,13 +35,15 @@ interface Row {
   waiting: number;
   /** Lower-case tags, for the tag filter. */
   tags: string[];
+  /** Description still copied from Rumi's oil listings. */
+  rumi: boolean;
   hay: string;
 }
 
 @Component({
   standalone: true,
   imports: [
-    LottieComponent, FormsModule, RouterLink, CurrencyPipe, IconComponent, SheetComponent,
+    LottieComponent, FormsModule, RouterLink, MoneyPipe, IconComponent, SheetComponent,
     TagInputComponent, LoaderComponent, SelectRowDirective, SelectionBarComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -85,6 +87,7 @@ export class ProductsPage {
         low: inStock && qty != null && qty <= LOW_STOCK,
         waiting: waitingBy.get(p.id) ?? 0,
         tags: cleanTags(p.tags).map((t) => t.toLowerCase()),
+        rumi: hasRumiDescription(p),
         hay: [p.name, p.inspiredBy, p.barcode, p.category, p.gender, ...(p.tags || [])].filter(Boolean).join(' ').toLowerCase(),
       };
     });
@@ -100,6 +103,7 @@ export class ProductsPage {
       waiting: r.filter((x) => x.waiting > 0).length,
       // The shop sells Men / Women only: anything else needs fixing.
       gender: r.filter((x) => (x.p.gender !== 'Men' && x.p.gender !== 'Women') || /french/i.test(String(x.p.category || ''))).length,
+      rumi: r.filter((x) => x.rumi).length,
     };
   });
 
@@ -113,6 +117,7 @@ export class ProductsPage {
       if (f === 'out' && x.inStock) return false;
       if (f === 'hidden' && x.p.active) return false;
       if (f === 'waiting' && !x.waiting) return false;
+      if (f === 'rumi' && !x.rumi) return false;
       if (f === 'gender' && !((x.p.gender !== 'Men' && x.p.gender !== 'Women') || /french/i.test(String(x.p.category || '')))) return false;
       return !q || x.hay.includes(q);
     });
@@ -188,6 +193,7 @@ export class ProductsPage {
     { key: 'hidden', label: 'Hidden' },
     { key: 'waiting', label: 'Waiting' },
     { key: 'gender', label: 'Needs gender' },
+    { key: 'rumi', label: 'Copied from Rumi' },
   ];
 
   setFilter(f: Filter): void { this.filter.set(f); this.limit.set(100); }
@@ -261,7 +267,7 @@ export class ProductsPage {
     if (!(price > 0)) { this.ui.toast('Enter a price first', 'err'); return; }
     if (!(await this.ui.confirm({
       title: `Set every ${label} price?`,
-      message: `Every product with a ${label} size will cost R${price}. Individual and sale prices stay editable.`,
+      message: `Every product with a ${label} size will cost ${formatMoney(price)}. Individual and sale prices stay editable.`,
       confirmLabel: 'Apply',
     }))) return;
     this.busy.set(key);

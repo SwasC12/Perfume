@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { MoneyPipe, formatMoney } from '../../shared/money.pipe';
 import { FormsModule } from '@angular/forms';
 import { ShopAdminService } from '../../shop-admin.service';
 import { PromotionsService } from '../../promotions/promotions.service';
@@ -20,7 +20,7 @@ interface SimLine { productId: string; sizeKey: string; qty: number }
 @Component({
   selector: 'promo-simulator',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, IconComponent],
+  imports: [FormsModule, MoneyPipe, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     :host { display: flex; flex-direction: column; gap: 12px; }
@@ -56,7 +56,7 @@ interface SimLine { productId: string; sizeKey: string; qty: number }
           <button type="button" class="btn btn-ghost btn-icon btn-sm" (click)="removeLine(i)" aria-label="Remove line"><app-icon name="x" [size]="16" /></button>
         </div>
         @if (lineInfo()[i]; as li) {
-          <div class="tiny muted" style="margin-top: -4px">{{ li.price | currency:'ZAR':'symbol-narrow':'1.0-2' }} each{{ li.onSale ? ' (sale price)' : '' }}
+          <div class="tiny muted" style="margin-top: -4px">{{ li.price | money }} each{{ li.onSale ? ' (sale price)' : '' }}
             @if (li.qualifies) { · <span class="elig">eligible</span> }</div>
         }
       }
@@ -76,7 +76,7 @@ interface SimLine { productId: string; sizeKey: string; qty: number }
           <span class="field-label">Delivery</span>
           <div class="seg block">
             <button type="button" [class.on]="delivery() === 'delivery'" (click)="delivery.set('delivery')">Deliver</button>
-            <button type="button" [class.on]="delivery() === 'collection'" (click)="delivery.set('collection')">Collect</button>
+            <button type="button" [class.on]="delivery() === 'collection'" (click)="delivery.set('collection')">Collection</button>
           </div>
         </div>
       }
@@ -130,14 +130,14 @@ interface SimLine { productId: string; sizeKey: string; qty: number }
       <div class="res" [class.ok]="r.ok" [class.no]="!r.ok">
         <h4>This promotion{{ promo().state !== 'active' ? ' (tested as if active)' : '' }}{{ promo().method === 'coupon' ? ' — as if the code was entered' : '' }}</h4>
         @if (r.ok) {
-          <div class="rl"><span>Regular total</span><span class="num">{{ quote().subtotal | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+          <div class="rl"><span>Regular total</span><span class="num">{{ quote().subtotal | money }}</span></div>
           @for (s of r.savings; track s.line) {
-            <div class="rl"><span class="ellipsis">{{ cart()[s.line].qty }} × {{ cart()[s.line].name }}</span><span class="num q">−{{ toRand(s.cents) | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+            <div class="rl"><span class="ellipsis">{{ cart()[s.line].qty }} × {{ cart()[s.line].name }}</span><span class="num q">−{{ toRand(s.cents) | money }}</span></div>
           }
-          @if (r.deliveryWaived) { <div class="rl"><span>Delivery waived</span><span class="num q">−{{ r.deliveryWaived | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div> }
-          @for (g of r.gifts; track g.productId + (g.sizeKey || '')) { <div class="rl"><span>Free gift: {{ g.qty }} × {{ g.name }}</span><span class="num muted">worth {{ g.value * g.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div> }
-          <div class="rl bold"><span>Saving</span><span class="num">{{ r.discount + r.deliveryWaived | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
-          <div class="rl bold"><span>Total with this promotion</span><span class="num">{{ ownTotal() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+          @if (r.deliveryWaived) { <div class="rl"><span>Delivery waived</span><span class="num q">−{{ r.deliveryWaived | money }}</span></div> }
+          @for (g of r.gifts; track g.productId + (g.sizeKey || '')) { <div class="rl"><span>Free gift: {{ g.qty }} × {{ g.name }}</span><span class="num muted">worth {{ g.value * g.qty | money }}</span></div> }
+          <div class="rl bold"><span>Saving</span><span class="num">{{ r.discount + r.deliveryWaived | money }}</span></div>
+          <div class="rl bold"><span>Total with this promotion</span><span class="num">{{ ownTotal() | money }}</span></div>
           <span class="tiny muted">Eligible lines: {{ r.qualifying.length ? r.qualifying.map(nameAt).join(', ') : 'none (order-level)' }}</span>
           @if (r.breakdown.length) { <ul>@for (b of r.breakdown; track $index) { <li>{{ b }}</li> }</ul> }
         } @else {
@@ -158,11 +158,11 @@ interface SimLine { productId: string; sizeKey: string; qty: number }
         } @else {
           <div class="small muted">No promotion applies to this cart.</div>
         }
-        <div class="rl"><span>Subtotal</span><span class="num">{{ qo.subtotal | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
-        @if (qo.discount) { <div class="rl"><span>Discount</span><span class="num q">−{{ qo.discount | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div> }
-        @if (channel() === 'online') { <div class="rl"><span>{{ delivery() === 'collection' ? 'Collection' : 'Delivery' }}</span><span class="num">{{ qo.deliveryFee ? (qo.deliveryFee | currency:'ZAR':'symbol-narrow':'1.0-2') : 'Free' }}</span></div> }
+        <div class="rl"><span>Subtotal</span><span class="num">{{ qo.subtotal | money }}</span></div>
+        @if (qo.discount) { <div class="rl"><span>Discount</span><span class="num q">−{{ qo.discount | money }}</span></div> }
+        @if (channel() === 'online') { <div class="rl"><span>{{ delivery() === 'collection' ? 'Collection' : 'Delivery' }}</span><span class="num">{{ qo.deliveryFee ? (qo.deliveryFee | money ) : 'Free' }}</span></div> }
         @if (qo.applied?.gifts?.length) { <div class="rl"><span>Free gifts</span><span>{{ giftText(qo.applied!.gifts) }}</span></div> }
-        <div class="rl bold"><span>Customer pays</span><span class="num">{{ qo.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+        <div class="rl bold"><span>Customer pays</span><span class="num">{{ qo.total | money }}</span></div>
         @for (rc of qo.rejectedCodes; track rc.code) { <div class="tiny text-warn">{{ rc.code }}: {{ rc.reason }}</div> }
         @for (h of qo.hints; track $index) { <div class="tiny muted"><app-icon name="zap" [size]="12" /> {{ h }}</div> }
         @if (feeNote()) { <span class="tiny muted">{{ feeNote() }}</span> }
@@ -273,8 +273,8 @@ export class CartSimulatorComponent {
     if (this.channel() !== 'online' || this.delivery() !== 'delivery') return '';
     const s = this.shop.settings();
     if (!s?.deliveryFee) return 'No delivery fee is set in Settings, so free delivery saves nothing here.';
-    if (this.fee() === 0) return `Delivery is already free over R${s.freeDeliveryThreshold} (store setting).`;
-    return `Delivery fee R${s.deliveryFee} from Settings.`;
+    if (this.fee() === 0) return `Delivery is already free over ${formatMoney(s.freeDeliveryThreshold)} (store setting).`;
+    return `Delivery fee ${formatMoney(s.deliveryFee)} from Settings.`;
   });
 
   private readonly ctx = computed<PriceContext>(() => {

@@ -1,3 +1,4 @@
+import { formatMoney } from '../../shared/money.pipe';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -68,7 +69,7 @@ function presetOf(d: Discount): Preset {
   imports: [LottieComponent, FormsModule, RouterLink, NgTemplateOutlet, IconComponent, SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
-    .types { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+    .types { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; }
     .type { display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px; border: 1px solid var(--line);
       border-radius: var(--r); background: var(--surface); cursor: pointer; font: inherit; color: inherit; }
     .type:hover { border-color: var(--primary); }
@@ -128,7 +129,7 @@ function presetOf(d: Discount): Preset {
   } @else {
     <div class="empty">
       <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
-      <h3>No discount codes yet</h3>
+      <h3>No classic codes yet</h3>
       <p>Create a code for the shop, the market till, or both.</p>
       <button class="btn btn-primary" (click)="openNew()"><app-icon name="plus" [size]="16" /> New code</button>
     </div>
@@ -460,7 +461,7 @@ export class DiscountsPage {
   scopeLabel(s?: DiscountScope): string { return s === 'online' ? 'Online' : s === 'pos' ? 'Till' : 'Online & till'; }
   rowSub(d: Discount): string {
     const bits = [discountSummary(d, this.nameOf), this.scopeLabel(d.scope)];
-    if (d.minSpend) bits.push(`min R${d.minSpend}`);
+    if (d.minSpend) bits.push(`min ${formatMoney(d.minSpend)}`);
     if (d.minQty) bits.push(`${d.minQty}+ items`);
     if (d.oncePerCustomer) bits.push('1 per customer');
     if (d.firstOrderOnly) bits.push('first order');
@@ -643,7 +644,7 @@ export class DiscountsPage {
     this.saving.set(true);
     try {
       await this.shop.saveDiscount(built);
-      this.ui.toast('Discount saved', 'ok');
+      this.ui.toast('Code saved', 'ok');
       this.open.set(false);
     } catch {
       this.ui.toast('Save failed — are you signed in?', 'err');
@@ -653,10 +654,10 @@ export class DiscountsPage {
   }
 
   async remove(d: Discount): Promise<void> {
-    if (!(await this.ui.confirm({ title: 'Delete code?', message: `Delete discount code ${d.code}? Customers won't be able to use it any more.`, confirmLabel: 'Delete', danger: true }))) return;
+    if (!(await this.ui.confirm({ title: 'Delete code?', message: `Delete code ${d.code}? Customers won't be able to use it any more.`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await this.shop.deleteDiscount(d.code);
-      this.ui.toast('Discount deleted', 'ok');
+      this.ui.toast('Code deleted', 'ok');
       this.open.set(false);
     } catch {
       this.ui.toast('Delete failed', 'err');

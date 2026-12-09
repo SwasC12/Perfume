@@ -39,6 +39,12 @@
       <span>{{ counts().gender }} product{{ counts().gender === 1 ? '' : 's' }} need Men or Women set (the shop only shows those two). Tap to fix.</span>
     </button>
   }
+  @if (counts().rumi && filter() !== 'rumi') {
+    <button type="button" class="notice warn needs-gender" (click)="setFilter('rumi')">
+      <app-icon name="alert" [size]="16" />
+      <span>{{ counts().rumi }} product{{ counts().rumi === 1 ? ' still has a description' : 's still have descriptions' }} copied from Rumi — tap to review.</span>
+    </button>
+  }
   @if (tagChips().length) {
     <div class="chips tag-chips" aria-label="Filter by tag">
       <span class="tiny muted tag-lbl"><app-icon name="tag" [size]="13" /> Tags</span>
@@ -78,7 +84,7 @@
                 @if (!r.p.active) { <span class="pill plain">Hidden</span> }
               </span>
               <span class="li-sub">
-                @if (r.multi) { From }{{ r.from | currency:'ZAR':'symbol-narrow':'1.0-2' }} · {{ r.sizes }}
+                @if (r.multi) { From }{{ r.from | money }} · {{ r.sizes }}
               </span>
             </div>
           </a>

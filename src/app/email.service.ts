@@ -21,12 +21,12 @@ export class EmailService {
   }
 
   /** Notify a shopper that a product is back in stock. Returns the fetch promise. */
-  async restock(to: string, productName: string): Promise<Response> {
+  async restock(to: string, productName: string, productId?: string): Promise<Response> {
     const headers = await this.headers();
     return fetch(ENDPOINT, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ type: 'restock', to, productName }),
+      body: JSON.stringify({ type: 'restock', to, productName, productId }),
     });
   }
 

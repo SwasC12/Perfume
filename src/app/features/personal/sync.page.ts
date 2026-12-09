@@ -126,7 +126,7 @@ export class SyncPage {
 
   async disconnect(): Promise<void> {
     const ok = await this.ui.confirm({
-      title: 'Turn off sync',
+      title: 'Turn off sync?',
       message: 'Stop syncing this device? Your data stays on this device and in the cloud.',
       confirmLabel: 'Turn off',
     });

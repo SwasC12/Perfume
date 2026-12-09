@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
-import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
+import { MoneyPipe, formatMoney } from '../../shared/money.pipe';
 import { FormsModule } from '@angular/forms';
 import { ShopAdminService } from '../../shop-admin.service';
 import { UiService } from '../../core/ui.service';
@@ -100,7 +101,7 @@ function loadParked(): ParkedSale[] {
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, FormsModule, CurrencyPipe, NgTemplateOutlet, IconComponent, SheetComponent, LoaderComponent, CustomerPickerComponent],
+  imports: [LottieComponent, FormsModule, MoneyPipe, NgTemplateOutlet, IconComponent, SheetComponent, LoaderComponent, CustomerPickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'onKey($event)' },
   templateUrl: './pos.page.html',
@@ -728,7 +729,7 @@ export class PosPage implements OnInit, OnDestroy {
         const newer = this.applied();
         this.limitNotice.set(`“${applied.name}” can’t be used: ${res.refused} ` +
           (newer ? `“${newer.name}” applies instead. ` : '') +
-          `New total R${nowTotal.toFixed(2)}. Tell the customer, then tap Complete sale again.`);
+          `New total ${formatMoney(nowTotal, 2)}. Tell the customer, then tap Complete sale again.`);
         SoundManager.feedback('scanError');
         this.ui.toast(`${applied.name} just reached its limit — re-priced`, 'err');
         this.sheet.set('pay');

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { MoneyPipe } from '../../shared/money.pipe';
 import { RouterLink } from '@angular/router';
 import { ShopAdminService } from '../../shop-admin.service';
 import { IconComponent } from '../../icon.component';
@@ -8,7 +8,7 @@ import { isSold, itemCount, timeAgo, unitCount } from '../orders/order-util';
 
 @Component({
   standalone: true,
-  imports: [RouterLink, CurrencyPipe, IconComponent],
+  imports: [RouterLink, MoneyPipe, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.scss',
@@ -18,7 +18,7 @@ export class DashboardPage {
   readonly ago = timeAgo;
   readonly items = itemCount;
 
-  readonly today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  readonly today = new Date().toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' });
   readonly loading = computed(() => this.shop.loadingOrders() && this.shop.orders().length === 0);
 
   // ---------------------------------------------------------- needs action
@@ -115,7 +115,7 @@ export class DashboardPage {
       const total = orders.filter((o) => o.createdAt >= start && o.createdAt < end).reduce((s, o) => s + o.total, 0);
       days.push({
         label: `${d.getDate()}/${d.getMonth() + 1}`,
-        day: d.toLocaleDateString(undefined, { weekday: 'narrow' }),
+        day: d.toLocaleDateString('en-ZA', { weekday: 'narrow' }),
         total,
         today: i === 0,
       });

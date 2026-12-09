@@ -3,6 +3,7 @@ import { CanActivateFn, Router, Routes } from '@angular/router';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { filter, map, take } from 'rxjs';
 import { AuthService } from './auth.service';
+import { EMAIL_ROUTES } from './features/email/email.routes';
 
 /** Wait for Firebase Auth to resolve once, then admit only the admin. */
 const adminOnly: CanActivateFn = (_route, state) => {
@@ -59,6 +60,8 @@ export const routes: Routes = [
   { path: 'budget', ...admin, loadComponent: () => import('./features/budget/budget.page').then((m) => m.BudgetPage) },
   { path: 'settings', ...admin, loadComponent: () => import('./features/settings/settings.page').then((m) => m.SettingsPage) },
 
+  // Email templates + newsletters (order inside matters: newsletters before :key).
+  ...EMAIL_ROUTES.map((r) => ({ ...r, ...admin })),
   { path: 'display', ...admin, loadComponent: () => import('./features/display/display.page').then((m) => m.DisplayPage) },
   { path: 'scan', ...admin, loadComponent: () => import('./features/scanner/scan.page').then((m) => m.ScanPage) },
 

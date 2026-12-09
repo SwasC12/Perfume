@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { MoneyPipe } from '../../shared/money.pipe';
 import { RouterLink } from '@angular/router';
 import { ShopAdminService } from '../../shop-admin.service';
 import { IconComponent } from '../../icon.component';
@@ -16,7 +16,7 @@ type Sort = 'spent' | 'orders' | 'name';
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, RouterLink, CurrencyPipe, IconComponent, SheetComponent, SelectRowDirective, SelectionBarComponent],
+  imports: [LottieComponent, RouterLink, MoneyPipe, IconComponent, SheetComponent, SelectRowDirective, SelectionBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
 <div class="page">
@@ -61,7 +61,7 @@ type Sort = 'spent' | 'orders' | 'name';
               <span class="li-sub">{{ c.email }}@if (c.phone) { · {{ c.phone }}}</span>
             </div>
             <div class="li-end">
-              <span class="num">{{ c.spent | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span>
+              <span class="num">{{ c.spent | money:0 }}</span>
               <span class="tiny muted">{{ c.orders }} order{{ c.orders === 1 ? '' : 's' }}</span>
             </div>
           </button>
@@ -83,8 +83,8 @@ type Sort = 'spent' | 'orders' | 'name';
       <div class="stack-lg">
         <div class="grid-3">
           <div class="card stat"><span class="stat-label">Orders</span><span class="stat-value">{{ c.orders }}</span></div>
-          <div class="card stat"><span class="stat-label">Spent</span><span class="stat-value">{{ c.spent | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span></div>
-          <div class="card stat"><span class="stat-label">Average order</span><span class="stat-value">{{ (c.orders ? c.spent / c.orders : 0) | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span></div>
+          <div class="card stat"><span class="stat-label">Spent</span><span class="stat-value">{{ c.spent | money:0 }}</span></div>
+          <div class="card stat"><span class="stat-label">Average order</span><span class="stat-value">{{ (c.orders ? c.spent / c.orders : 0) | money:0 }}</span></div>
         </div>
 
         <dl class="kv">
@@ -106,7 +106,7 @@ type Sort = 'spent' | 'orders' | 'name';
                     <span class="li-title"><span class="mono">{{ o.reference }}</span> <span class="pill" [attr.data-status]="o.status">{{ o.status }}</span></span>
                     <span class="li-sub">{{ date(o.createdAt) }}</span>
                   </div>
-                  <div class="li-end"><span class="num">{{ o.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+                  <div class="li-end"><span class="num">{{ o.total | money }}</span></div>
                 </a>
               }
             </div>

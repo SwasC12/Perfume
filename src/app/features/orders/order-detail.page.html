@@ -4,7 +4,7 @@
     <div>
       <a class="back" routerLink="/orders"><app-icon name="chevron-left" [size]="16" /> Orders</a>
       <h1 class="page-title row nowrap"><span class="mono">{{ o.reference }}</span> <span class="pill" [attr.data-status]="o.status">{{ o.status }}</span></h1>
-      <p class="page-sub">{{ dateTime(o.createdAt) }} · {{ o.channel === 'pos' ? 'In store (POS)' : 'Online' }} · {{ total(o) | currency:'ZAR':'symbol-narrow':'1.0-2' }}</p>
+      <p class="page-sub">{{ dateTime(o.createdAt) }} · {{ o.channel === 'pos' ? 'In store (POS)' : 'Online' }} · {{ total(o) | money }}</p>
     </div>
     <div class="page-actions">
       <button class="btn" (click)="openDoc('slip')"><app-icon name="package" [size]="16" /> Packing slip</button>
@@ -60,41 +60,41 @@
               <span class="qty">{{ i.qty }}×</span>
               <div class="li-main">
                 <span class="li-title">{{ i.name }}</span>
-                <span class="li-sub">{{ i.size || '—' }}@if (i.isGift) { · <span class="text-ok">Free gift</span>}@if (!(i.isGift && !i.price)) { · {{ i.price | currency:'ZAR':'symbol-narrow':'1.0-2' }} each }</span>
-                @if (i.discount) { <span class="li-sub text-ok">Promotion saving −{{ i.discount | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span> }
+                <span class="li-sub">{{ i.size || '—' }}@if (i.isGift) { · <span class="text-ok">Free gift</span>}@if (!(i.isGift && !i.price)) { · {{ i.price | money }} each }</span>
+                @if (i.discount) { <span class="li-sub text-ok">Promotion saving −{{ i.discount | money }}</span> }
               </div>
               @if (i.isGift && !i.price) {
                 <span class="num bold text-ok">Free</span>
               } @else {
-                <span class="num bold">{{ i.price * i.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+                <span class="num bold">{{ i.price * i.qty | money }}</span>
               }
             </div>
           }
         </div>
         <div class="card-body">
           <div class="totals">
-            <div><span class="muted">Subtotal</span><span class="num">{{ subtotal(o) | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+            <div><span class="muted">Subtotal</span><span class="num">{{ subtotal(o) | money }}</span></div>
             @if (o.promotions?.length) {
               @for (pr of o.promotions; track pr.id) {
                 <div>
                   <span class="muted"><a [routerLink]="['/promotions', pr.id, 'redemptions']">{{ pr.name }}</a>{{ pr.code && pr.code !== pr.name ? ' (' + pr.code + ')' : '' }}@if (pr.overLimit) { · <span class="text-warn">over its limit (offline sale)</span>}</span>
                   @if (pr.amount) {
-                    <span class="num text-ok">−{{ pr.amount | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+                    <span class="num text-ok">−{{ pr.amount | money }}</span>
                   } @else {
                     <span class="text-ok">{{ hasGift(o) ? 'Free gift' : pr.deliveryWaived ? 'Free delivery' : 'Applied' }}</span>
                   }
                 </div>
                 @if (pr.deliveryWaived) {
-                  <div><span class="muted">Delivery waived by the promotion</span><span class="num muted">{{ pr.deliveryWaived | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+                  <div><span class="muted">Delivery waived by the promotion</span><span class="num muted">{{ pr.deliveryWaived | money }}</span></div>
                 }
               }
             } @else if (o.discountAmount) {
-              <div><span class="muted">Discount{{ o.discountCode ? ' (' + o.discountCode + ')' : '' }}</span><span class="num text-ok">−{{ o.discountAmount | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+              <div><span class="muted">Discount{{ o.discountCode ? ' (' + o.discountCode + ')' : '' }}</span><span class="num text-ok">−{{ o.discountAmount | money }}</span></div>
             }
             @if (o.channel !== 'pos') {
-              <div><span class="muted">{{ o.deliveryMethod === 'collection' ? 'Collection' : 'Delivery' }}</span><span class="num">{{ o.deliveryFee ? (o.deliveryFee | currency:'ZAR':'symbol-narrow':'1.0-2') : 'Free' }}</span></div>
+              <div><span class="muted">{{ o.deliveryMethod === 'collection' ? 'Collection' : 'Delivery' }}</span><span class="num">{{ o.deliveryFee ? (o.deliveryFee | money ) : 'Free' }}</span></div>
             }
-            <div class="grand"><span>Total</span><span class="num">{{ total(o) | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+            <div class="grand"><span>Total</span><span class="num">{{ total(o) | money }}</span></div>
             <div><span class="muted">Payment</span><span>{{ payment(o) }}@if (o.paidAt) { · {{ dateTime(o.paidAt) }}}</span></div>
           </div>
         </div>
@@ -248,7 +248,7 @@
         <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
         <h3>Order not found</h3>
         <p>It may have been deleted.</p>
-        <a class="btn btn-primary" routerLink="/orders">Back to orders</a>
+        <a class="btn" routerLink="/orders">Back to orders</a>
       </div>
     </div>
   </div>

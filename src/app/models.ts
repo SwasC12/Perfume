@@ -292,6 +292,8 @@ export interface Banner {
   title: string;
   subtitle?: string;
   imageUrl?: string;
+  /** Optional portrait/square image the shop shows on phones instead of imageUrl. */
+  mobileImageUrl?: string;
   ctaText?: string;
   ctaLink?: string;
   active: boolean;

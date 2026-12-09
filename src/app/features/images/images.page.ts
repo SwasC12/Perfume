@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, effect, inject, input, signal, untracked } from '@angular/core';
 import { ShopAdminService } from '../../shop-admin.service';
 import { UiService } from '../../core/ui.service';
 import { IconComponent } from '../../icon.component';
@@ -13,18 +13,24 @@ const SITE_FIELD: Record<SlotKey, string> = {
   women30: 'placeholderWomen30', women50: 'placeholderWomen50', women100: 'placeholderWomen100',
 };
 
+/** Placeholder bottle images. Its own route (/images) and the "Placeholder images" tab of Storefront (`<kf-images-panel embedded />`). */
 @Component({
+  selector: 'kf-images-panel',
   standalone: true,
   imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="page">
-      <header class="page-head compact">
-        <div>
-          <h1 class="page-title">Image manager</h1>
-          <p class="page-sub">These bottle images stand in for any product without its own photo. Changes apply across the shop once saved.</p>
-        </div>
-      </header>
+    <div [class]="embedded() ? 'stack-lg' : 'page'">
+      @if (!embedded()) {
+        <header class="page-head compact">
+          <div>
+            <h1 class="page-title">Placeholder images</h1>
+            <p class="page-sub">Bottle images shown for any product without its own photo.</p>
+          </div>
+        </header>
+      } @else {
+        <p class="small muted">Bottle images shown for any product without its own photo. Changes apply across the shop once saved.</p>
+      }
 
       @for (group of groups; track group.label) {
         <section class="stack">
@@ -79,6 +85,8 @@ const SITE_FIELD: Record<SlotKey, string> = {
 export class ImagesPage {
   private readonly shop = inject(ShopAdminService);
   private readonly ui = inject(UiService);
+  /** Inside another page (Storefront tab): no page wrapper or header. */
+  readonly embedded = input(false, { transform: booleanAttribute });
 
   readonly groups: { label: string; slots: { key: SlotKey; label: string; gender: string; size: string }[] }[] = [
     {
@@ -212,7 +220,7 @@ export class ImagesPage {
       // Keep the legacy settings copy in sync for older screens.
       try { await this.shop.updateStoreSettings(fields); } catch { /* non-fatal */ }
       this.ui.toast('Placeholder images saved', 'ok');
-    } catch { this.ui.toast('Save failed - are you signed in?', 'err'); }
+    } catch { this.ui.toast('Save failed — are you signed in?', 'err'); }
     finally { this.saving.set(false); }
   }
 }

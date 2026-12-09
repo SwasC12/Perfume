@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { MoneyPipe } from '../../shared/money.pipe';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { RumiProduct } from '../../models';
@@ -33,7 +33,7 @@ const PAGE = 60;
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, FormsModule, CurrencyPipe, IconComponent, SheetComponent, LoaderComponent],
+  imports: [LottieComponent, FormsModule, MoneyPipe, IconComponent, SheetComponent, LoaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -46,7 +46,7 @@ const PAGE = 60;
           </p>
         </div>
         <div class="page-actions">
-          <button class="btn" (click)="openAdd()"><app-icon name="plus" [size]="16" /> Manual</button>
+          <button class="btn" (click)="openAdd()"><app-icon name="plus" [size]="16" /> Add manually</button>
           <button class="btn btn-primary" (click)="sync()" [disabled]="svc.loading()">
             <app-icon name="refresh" [size]="16" [class.spin]="svc.loading()" />
             {{ svc.loading() ? 'Syncing…' : 'Sync from Rumi' }}
@@ -122,7 +122,7 @@ const PAGE = 60;
                 <h3 class="pc-name">{{ p.name }}</h3>
                 @if (asItem(p).category) { <span class="tiny faint">{{ asItem(p).category }}</span> }
                 <p class="small muted">
-                  @if (p.fromPrice != null) { from <strong class="num">{{ p.fromPrice | currency:'ZAR':'symbol-narrow':'1.0-2' }}</strong> } @else { No price }
+                  @if (p.fromPrice != null) { from <strong class="num">{{ p.fromPrice | money }}</strong> } @else { No price }
                 </p>
                 @if (p.notes) { <p class="small pc-notes">{{ p.notes }}</p> }
               </div>
@@ -363,7 +363,7 @@ export class RumiPage {
 
   async remove(p: RumiProduct): Promise<void> {
     const ok = await this.ui.confirm({
-      title: 'Remove item',
+      title: 'Remove item?',
       message: `Remove "${p.name}" from the buy list?`,
       confirmLabel: 'Remove',
       danger: true,

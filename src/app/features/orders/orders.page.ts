@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { MoneyPipe } from '../../shared/money.pipe';
 import { Router, RouterLink } from '@angular/router';
 import { ShopAdminService } from '../../shop-admin.service';
 import { EmailService } from '../../email.service';
@@ -22,7 +22,7 @@ type BulkStatus = 'paid' | 'shipped' | 'delivered';
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, RouterLink, CurrencyPipe, IconComponent, SheetComponent, LoaderComponent, SelectRowDirective, SelectionBarComponent],
+  imports: [LottieComponent, RouterLink, MoneyPipe, IconComponent, SheetComponent, LoaderComponent, SelectRowDirective, SelectionBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
 <div class="page">
@@ -87,7 +87,7 @@ type BulkStatus = 'paid' | 'shipped' | 'delivered';
             </span>
           </div>
           <div class="li-end">
-            <span class="num">{{ o.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+            <span class="num">{{ o.total | money }}</span>
             <span class="tiny muted">{{ ago(o.createdAt) }}</span>
           </div>
         </a>

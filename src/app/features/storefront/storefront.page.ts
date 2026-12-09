@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, model, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ShopAdminService } from '../../shop-admin.service';
@@ -6,10 +6,12 @@ import { UiService } from '../../core/ui.service';
 import { IconComponent } from '../../icon.component';
 import { imageFromFile } from '../../cloudinary';
 import { Banner, SiteContent } from '../../models';
+import { LoaderComponent } from '../../shared/loader.component';
+import { ImagesPage } from '../images/images.page';
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent],
+  imports: [FormsModule, RouterLink, IconComponent, LoaderComponent, ImagesPage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './storefront.page.html',
   styleUrl: './storefront.page.scss',
@@ -22,6 +24,8 @@ export class StorefrontPage {
   readonly form = signal<SiteContent | null>(null);
   readonly saving = signal(false);
   readonly uploading = signal<string | null>(null);
+  /** Tab: 'home' (home page content) or 'images' (placeholder bottles). Also `?tab=images`. */
+  readonly tab = model<string | undefined>('home');
 
   constructor() {
     effect(() => {
@@ -77,15 +81,16 @@ export class StorefrontPage {
     finally { this.uploading.set(null); input.value = ''; }
   }
 
-  async uploadBanner(b: Banner, ev: Event): Promise<void> {
+  async uploadBanner(b: Banner, ev: Event, phone = false): Promise<void> {
     const input = ev.target as HTMLInputElement;
     const file = input.files && input.files[0];
     if (!file) return;
-    this.uploading.set(b.id);
+    this.uploading.set(phone ? b.id + ':m' : b.id);
     try {
-      b.imageUrl = await imageFromFile(file, 1800, 0.86, 'kaua/banners');
+      const url = await imageFromFile(file, phone ? 1350 : 1800, 0.86, 'kaua/banners');
+      if (phone) b.mobileImageUrl = url; else b.imageUrl = url;
       this.touch();
-      this.ui.toast('Banner image uploaded', 'ok');
+      this.ui.toast(phone ? 'Phone image uploaded' : 'Banner image uploaded', 'ok');
     } catch { this.ui.toast('Could not upload that image', 'err'); }
     finally { this.uploading.set(null); input.value = ''; }
   }

@@ -2,10 +2,18 @@
   <header class="page-head compact">
     <div>
       <h1 class="page-title">Storefront</h1>
-      <p class="page-sub">What shoppers see on the home page. Changes go live when you save.</p>
+      <p class="page-sub">{{ tab() === 'images' ? 'Bottle images for products without a photo' : 'What shoppers see on the home page' }}</p>
     </div>
   </header>
 
+  <div class="seg block" role="tablist">
+    <button type="button" role="tab" [class.on]="tab() !== 'images'" [attr.aria-selected]="tab() !== 'images'" (click)="tab.set('home')">Home page</button>
+    <button type="button" role="tab" [class.on]="tab() === 'images'" [attr.aria-selected]="tab() === 'images'" (click)="tab.set('images')">Placeholder images</button>
+  </div>
+
+  @if (tab() === 'images') {
+    <kf-images-panel embedded />
+  } @else {
   @if (form(); as f) {
     <!-- Announcement -->
     <section class="card card-pad form">
@@ -90,22 +98,43 @@
               <button type="button" class="btn btn-sm btn-ghost btn-icon" (click)="removeBanner(b)" aria-label="Remove banner"><app-icon name="trash" [size]="16" /></button>
             </div>
           </div>
-          <div class="banner-img">
-            <div class="hero-prev sm" [class.empty]="!b.imageUrl">
-              @if (b.imageUrl) {
-                <img [src]="b.imageUrl" [alt]="b.title || 'Banner preview'" width="320" height="120" loading="lazy" decoding="async" />
-              } @else {
-                <app-icon name="image" [size]="22" />
-              }
+          <div class="banner-imgs">
+            <div class="field">
+              <label [for]="b.id + '-i'">Wide image <span class="faint">(computer)</span></label>
+              <div class="banner-img">
+                <div class="hero-prev sm" [class.empty]="!b.imageUrl">
+                  @if (b.imageUrl) {
+                    <img [src]="b.imageUrl" [alt]="b.title || 'Banner preview'" width="320" height="120" loading="lazy" decoding="async" />
+                  } @else {
+                    <app-icon name="image" [size]="22" />
+                  }
+                </div>
+                <label class="btn btn-sm" [class.disabled]="uploading() === b.id">
+                  <app-icon name="upload" [size]="15" /> {{ uploading() === b.id ? 'Uploading…' : (b.imageUrl ? 'Replace' : 'Upload') }}
+                  <input type="file" accept="image/*" hidden (change)="uploadBanner(b, $event)" />
+                </label>
+              </div>
+              <input [id]="b.id + '-i'" type="url" [(ngModel)]="b.imageUrl" placeholder="or paste an image link https://…" />
             </div>
-            <label class="btn btn-sm" [class.disabled]="uploading() === b.id">
-              <app-icon name="upload" [size]="15" /> {{ uploading() === b.id ? 'Uploading…' : (b.imageUrl ? 'Replace' : 'Upload') }}
-              <input type="file" accept="image/*" hidden (change)="uploadBanner(b, $event)" />
-            </label>
-          </div>
-          <div class="field">
-            <label [for]="b.id + '-i'">Image URL</label>
-            <input [id]="b.id + '-i'" type="url" [(ngModel)]="b.imageUrl" placeholder="https://…" />
+            <div class="field">
+              <label [for]="b.id + '-m'">Phone image <span class="faint">(optional)</span></label>
+              <div class="banner-img">
+                <div class="hero-prev phone" [class.empty]="!b.mobileImageUrl">
+                  @if (b.mobileImageUrl) {
+                    <img [src]="b.mobileImageUrl" [alt]="(b.title || 'Banner') + ' on phones'" width="96" height="120" loading="lazy" decoding="async" />
+                  } @else {
+                    <app-icon name="image" [size]="20" />
+                  }
+                </div>
+                <label class="btn btn-sm" [class.disabled]="uploading() === b.id + ':m'">
+                  <app-icon name="upload" [size]="15" /> {{ uploading() === b.id + ':m' ? 'Uploading…' : (b.mobileImageUrl ? 'Replace' : 'Upload') }}
+                  <input type="file" accept="image/*" hidden (change)="uploadBanner(b, $event, true)" />
+                </label>
+                @if (b.mobileImageUrl) { <button type="button" class="btn btn-sm btn-ghost" (click)="b.mobileImageUrl = ''">Remove</button> }
+              </div>
+              <input [id]="b.id + '-m'" type="url" [(ngModel)]="b.mobileImageUrl" placeholder="or paste an image link https://…" />
+              <span class="hint">Shown on phones instead of the wide image. Use a portrait or square picture (e.g. 1080×1350) — text inside a wide banner is too small to read on a phone.</span>
+            </div>
           </div>
           <div class="field-row">
             <div class="field">
@@ -139,8 +168,7 @@
       </button>
     </div>
   } @else {
-    <div class="card card-pad stack">
-      <span class="skeleton sk"></span><span class="skeleton sk"></span><span class="skeleton sk short"></span>
-    </div>
+    <kf-loader label="Loading storefront…" />
+  }
   }
 </div>

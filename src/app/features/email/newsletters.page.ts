@@ -1,0 +1,114 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
+import { UiService } from '../../core/ui.service';
+import { IconComponent } from '../../icon.component';
+import { LoaderComponent } from '../../shared/loader.component';
+import { LottieComponent } from '../../shared/lottie.component';
+import { EmailDataService, Newsletter, NewsletterStatus } from './email-data.service';
+import { defaultNewsletter } from './render';
+
+export const NL_STATUS: Record<NewsletterStatus, { label: string; cls: string }> = {
+  draft: { label: 'draft', cls: 'pill' },
+  scheduled: { label: 'scheduled', cls: 'pill info' },
+  sending: { label: 'sending…', cls: 'pill warn' },
+  sent: { label: 'sent', cls: 'pill ok' },
+};
+
+/** /emails/newsletters — drafts, scheduled and sent newsletters. */
+@Component({
+  standalone: true,
+  imports: [RouterLink, DatePipe, IconComponent, LoaderComponent, LottieComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+<div class="page">
+  <header class="page-head compact">
+    <div>
+      <a class="back" routerLink="/emails"><app-icon name="chevron-left" [size]="16" /> Emails</a>
+      <h1 class="page-title">Newsletters</h1>
+      <p class="page-sub">{{ data.subscribers().length }} subscriber{{ data.subscribers().length === 1 ? '' : 's' }} (customers who said yes to news)</p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" (click)="create()" [disabled]="creating()">
+        @if (creating()) { <kf-loader [size]="18" inline /> } @else { <app-icon name="plus" [size]="16" /> }
+        New newsletter
+      </button>
+    </div>
+  </header>
+
+  <div class="chips">
+    @for (f of filters; track f.key) {
+      <button type="button" class="chip" [class.on]="filter() === f.key" (click)="filter.set(f.key)">{{ f.label }} <span class="n">{{ count(f.key) }}</span></button>
+    }
+  </div>
+
+  @if (!data.newslettersLoaded()) {
+    <kf-loader label="Loading newsletters…" />
+  } @else if (rows().length === 0) {
+    <div class="card"><div class="empty">
+      <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
+      <h3>{{ filter() === 'all' ? 'No newsletters yet' : 'Nothing here' }}</h3>
+      <p>Write one with products from the shop, preview it, send yourself a test, then send it to your subscribers.</p>
+      <button type="button" class="btn btn-primary" (click)="create()">New newsletter</button>
+    </div></div>
+  } @else {
+    <div class="list">
+      @for (n of rows(); track n.id) {
+        <a class="list-item" [routerLink]="['/emails/newsletters', n.id]">
+          <div class="li-main">
+            <span class="li-title"><span class="ellipsis">{{ n.subject || 'Untitled' }}</span> <span [class]="status[n.status].cls">{{ status[n.status].label }}</span></span>
+            <span class="li-sub">
+              @switch (n.status) {
+                @case ('sent') { Sent {{ n.sentAt | date: 'd MMM y, HH:mm' }} · {{ n.stats?.sent ?? n.recipients ?? 0 }} delivered to Resend{{ n.stats?.failed ? ' · ' + n.stats!.failed + ' failed' : '' }} }
+                @case ('scheduled') { Goes out {{ n.scheduledAt | date: 'd MMM y, HH:mm' }} }
+                @default { Edited {{ n.updatedAt | date: 'd MMM, HH:mm' }} · {{ n.blocks.length }} block{{ n.blocks.length === 1 ? '' : 's' }} }
+              }
+            </span>
+          </div>
+          <div class="li-end"><app-icon name="chevron-right" [size]="16" /></div>
+        </a>
+      }
+    </div>
+  }
+</div>
+  `,
+})
+export class NewslettersPage {
+  readonly data = inject(EmailDataService);
+  private ui = inject(UiService);
+  private router = inject(Router);
+
+  readonly status = NL_STATUS;
+  readonly creating = signal(false);
+  readonly filter = signal<'all' | NewsletterStatus>('all');
+  readonly filters: { key: 'all' | NewsletterStatus; label: string }[] = [
+    { key: 'all', label: 'All' }, { key: 'draft', label: 'Drafts' }, { key: 'scheduled', label: 'Scheduled' }, { key: 'sent', label: 'Sent' },
+  ];
+
+  readonly rows = computed<Newsletter[]>(() => {
+    const f = this.filter();
+    return this.data.newsletters().filter((n) => f === 'all' || n.status === f);
+  });
+
+  constructor() {
+    this.data.start();
+    this.data.startNewsletters();
+  }
+
+  count(key: 'all' | NewsletterStatus): number {
+    return key === 'all' ? this.data.newsletters().length : this.data.newsletters().filter((n) => n.status === key).length;
+  }
+
+  async create(): Promise<void> {
+    this.creating.set(true);
+    try {
+      const id = await this.data.createNewsletter(defaultNewsletter());
+      await this.router.navigate(['/emails/newsletters', id]);
+    } catch (e) {
+      console.error(e);
+      this.ui.toast('Could not create the newsletter. Check your connection.', 'err');
+    } finally {
+      this.creating.set(false);
+    }
+  }
+}

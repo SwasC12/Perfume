@@ -117,6 +117,28 @@ export class AppComponent {
 
   itemsIn(group: NavItem['group']): NavItem[] { return this.navItems().filter((n) => n.group === group); }
 
+  /** Collapsible sidebar groups the user opened (remembered on this device). */
+  readonly openGroups = signal<string[]>(readOpenGroups());
+
+  /** Collapsed = collapsible, not opened, and other groups exist (signed-in admin). */
+  isCollapsed(g: { key: NavItem['group']; collapsible?: boolean }): boolean {
+    if (!g.collapsible || !this.isAdmin() || this.openGroups().includes(g.key)) return false;
+    // Never hide the screen you're on: a group holding the current page shows open.
+    const here = this.url().split('?')[0].split('/')[1] || '';
+    return !this.itemsIn(g.key).some((n) => n.path === here);
+  }
+
+  /** Badges of a collapsed group's screens, summed onto its header. */
+  groupBadge(key: NavItem['group']): number {
+    return this.itemsIn(key).reduce((sum, n) => sum + this.badge(n.path), 0);
+  }
+
+  toggleGroup(key: string): void {
+    const open = this.openGroups().includes(key) ? this.openGroups().filter((k) => k !== key) : [...this.openGroups(), key];
+    this.openGroups.set(open);
+    try { localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(open)); } catch { /* private mode */ }
+  }
+
   badge(path: string): number {
     if (path === 'orders') return this.shop.pendingOrderCount();
     if (path === 'reviews') return this.pendingReviews();
@@ -160,4 +182,12 @@ export class AppComponent {
       if (!this.handleBack()) void CapApp.minimizeApp();
     }));
   }
+}
+
+const OPEN_GROUPS_KEY = 'kf.nav.openGroups';
+function readOpenGroups(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY) || '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch { return []; }
 }

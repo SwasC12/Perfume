@@ -51,7 +51,7 @@
                 <span class="li-title"><span class="mono">{{ o.reference }}</span>@if (o.stage && o.stage !== 'placed') { <span class="pill plain">{{ o.stage }}</span> }</span>
                 <span class="li-sub">{{ o.customer.name || 'Walk-in' }} · {{ items(o) }} item{{ items(o) === 1 ? '' : 's' }} · {{ o.deliveryMethod === 'collection' ? 'Collection' : 'Delivery' }}</span>
               </div>
-              <div class="li-end"><span class="num">{{ o.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span><span class="tiny muted">{{ ago(o.paidAt || o.createdAt) }}</span></div>
+              <div class="li-end"><span class="num">{{ o.total | money }}</span><span class="tiny muted">{{ ago(o.paidAt || o.createdAt) }}</span></div>
             </a>
           }
         </div>
@@ -90,13 +90,13 @@
   <!-- ===================== Sales ===================== -->
   <h2 class="section-title muted">This month</h2>
   <div class="grid-4">
-    <div class="card stat"><span class="stat-label">Revenue this month</span><span class="stat-value">{{ kpiRevenueMonth() | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span></div>
+    <div class="card stat"><span class="stat-label">Revenue this month</span><span class="stat-value">{{ kpiRevenueMonth() | money:0 }}</span></div>
     <div class="card stat"><span class="stat-label">Orders this month</span><span class="stat-value">{{ kpiOrdersMonth() }}</span></div>
-    <div class="card stat"><span class="stat-label">Gross profit (all time)</span><span class="stat-value">{{ kpiGrossProfit() | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span><span class="stat-note">Revenue {{ kpiRevenue() | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span></div>
+    <div class="card stat"><span class="stat-label">Gross profit (all time)</span><span class="stat-value">{{ kpiGrossProfit() | money:0 }}</span><span class="stat-note">Revenue {{ kpiRevenue() | money:0 }}</span></div>
     <div class="card stat">
       <span class="stat-label">Net profit</span>
-      <span class="stat-value" [class.text-danger]="kpiNetProfit() < 0">{{ kpiNetProfit() | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span>
-      <span class="stat-note">After {{ expensesTotal() | currency:'ZAR':'symbol-narrow':'1.0-0' }} expenses</span>
+      <span class="stat-value" [class.text-danger]="kpiNetProfit() < 0">{{ kpiNetProfit() | money:0 }}</span>
+      <span class="stat-note">After {{ expensesTotal() | money:0 }} expenses</span>
     </div>
   </div>
 
@@ -104,7 +104,7 @@
     <section class="card">
       <div class="card-head">
         <h3>Revenue · last 14 days</h3>
-        <span class="small muted num">{{ revenue14() | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span>
+        <span class="small muted num">{{ revenue14() | money:0 }}</span>
       </div>
       <div class="card-body">
         <div class="chart" role="img" aria-label="Revenue for the last 14 days">
@@ -128,8 +128,8 @@
               <i class="pos" [style.width.%]="pct(channelSplit().pos, channelSplit().total)"></i>
             </div>
             <div class="totals">
-              <div><span><i class="sw online"></i> Online · {{ pct(channelSplit().online, channelSplit().total) }}%</span><span class="num bold">{{ channelSplit().online | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span></div>
-              <div><span><i class="sw pos"></i> Point of sale · {{ pct(channelSplit().pos, channelSplit().total) }}%</span><span class="num bold">{{ channelSplit().pos | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span></div>
+              <div><span><i class="sw online"></i> Online · {{ pct(channelSplit().online, channelSplit().total) }}%</span><span class="num bold">{{ channelSplit().online | money:0 }}</span></div>
+              <div><span><i class="sw pos"></i> Point of sale · {{ pct(channelSplit().pos, channelSplit().total) }}%</span><span class="num bold">{{ channelSplit().pos | money:0 }}</span></div>
             </div>
           } @else {
             <p class="small muted">No sales yet.</p>
@@ -143,7 +143,7 @@
           <dl class="kv">
             <dt>Products</dt><dd class="num">{{ inventoryStats().products }}</dd>
             <dt>Units in stock</dt><dd class="num">{{ inventoryStats().units }}</dd>
-            <dt>Stock value (cost)</dt><dd class="num">{{ inventoryCostValue() | currency:'ZAR':'symbol-narrow':'1.0-0' }}</dd>
+            <dt>Stock value (cost)</dt><dd class="num">{{ inventoryCostValue() | money:0 }}</dd>
           </dl>
         </div>
       </section>
@@ -165,7 +165,7 @@
                 <span class="li-sub">{{ o.customer.name || 'Walk-in' }} · {{ ago(o.createdAt) }}</span>
               </div>
               <div class="li-end">
-                <span class="num">{{ o.total | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span>
+                <span class="num">{{ o.total | money:0 }}</span>
                 <span class="pill" [attr.data-status]="o.status">{{ o.status }}</span>
               </div>
             </a>

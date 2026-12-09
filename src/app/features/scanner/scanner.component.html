@@ -148,7 +148,7 @@
           </div>
           <div class="scn-res-sub">{{ r.sub }}</div>
           @if (r.order && mode() === 'lookup') {
-            <div class="scn-res-meta">{{ r.order.total | currency:'ZAR':'symbol-narrow':'1.0-2' }} · {{ r.order.deliveryMethod === 'collection' ? 'Collection' : 'Delivery' }}</div>
+            <div class="scn-res-meta">{{ r.order.total | money }} · {{ r.order.deliveryMethod === 'collection' ? 'Collection' : 'Delivery' }}</div>
           }
         </div>
         @if (r.order && purpose() === 'tab' && mode() === 'lookup') {
@@ -343,7 +343,7 @@
                 <strong>{{ o.reference }} <span class="pill" [attr.data-status]="o.status">{{ o.status }}</span></strong>
                 <small>{{ o.customer.name || 'Customer' }} · {{ itemCount(o) }} item{{ itemCount(o) === 1 ? '' : 's' }}</small>
               </span>
-              <span class="amt">{{ o.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+              <span class="amt">{{ o.total | money }}</span>
             </button></li>
           } @empty {
             <li class="none">{{ huntQuery() ? 'No open order matches.' : 'No paid or fulfilled orders loaded.' }}</li>
@@ -374,7 +374,7 @@
           }
           @if (f.items.length > 5) { <li class="more">+ {{ f.items.length - 5 }} more line{{ f.items.length - 5 === 1 ? '' : 's' }}</li> }
         </ul>
-        <div class="scn-found-total"><span>{{ itemCount(f) }} item{{ itemCount(f) === 1 ? '' : 's' }}</span><strong>{{ f.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</strong></div>
+        <div class="scn-found-total"><span>{{ itemCount(f) }} item{{ itemCount(f) === 1 ? '' : 's' }}</span><strong>{{ f.total | money }}</strong></div>
       } @else {
         <p class="scn-found-note">This code isn’t in the loaded orders, so there are no details to show.</p>
       }

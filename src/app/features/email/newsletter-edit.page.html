@@ -1,0 +1,139 @@
+@if (notFound()) {
+  <div class="page narrow">
+    <div class="card"><div class="empty">
+      <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
+      <h3>Newsletter not found</h3>
+      <p>It may have been deleted.</p>
+      <a class="btn" routerLink="/emails/newsletters">Back to newsletters</a>
+    </div></div>
+  </div>
+} @else if (!ready()) {
+  <div class="page"><kf-loader label="Loading newsletter…" /></div>
+} @else {
+<div class="page">
+  <header class="page-head compact">
+    <div>
+      <a class="back" routerLink="/emails/newsletters"><app-icon name="chevron-left" [size]="16" /> Newsletters</a>
+      <h1 class="page-title row nowrap">
+        <span class="ellipsis">{{ subject() || 'Untitled newsletter' }}</span>
+        <span [class]="statusInfo[nl()!.status].cls">{{ statusInfo[nl()!.status].label }}</span>
+        @if (dirty()) { <span class="pill warn">unsaved</span> }
+      </h1>
+      <p class="page-sub">
+        @switch (nl()!.status) {
+          @case ('sent') { Sent {{ nl()!.sentAt | date: 'd MMM y, HH:mm' }} }
+          @case ('sending') { Sending now… }
+          @case ('scheduled') { Goes out {{ nl()!.scheduledAt | date: 'EEE d MMM, HH:mm' }} (within 10 minutes) }
+          @default { {{ subscriberCount() }} subscriber{{ subscriberCount() === 1 ? '' : 's' }} will get it }
+        }
+      </p>
+    </div>
+    <div class="page-actions hide-phone">
+      <button type="button" class="btn btn-ghost" (click)="duplicate()"><app-icon name="copy" [size]="16" /> Duplicate</button>
+      @if (!locked()) {
+        <button type="button" class="btn btn-ghost text-danger" (click)="remove()"><app-icon name="trash" [size]="16" /> Delete</button>
+      }
+    </div>
+  </header>
+
+  @if (nl()!.status === 'sent' || nl()!.stats) {
+    <section class="card card-pad stack-sm">
+      <div class="stats">
+        <div class="card stat"><span class="stat-label">Subscribers</span><span class="stat-value num">{{ nl()!.recipients ?? 0 }}</span></div>
+        <div class="card stat"><span class="stat-label">Sent</span><span class="stat-value num">{{ nl()!.stats?.sent ?? 0 }}</span></div>
+        <div class="card stat"><span class="stat-label">Failed</span><span class="stat-value num" [class.text-danger]="!!nl()!.stats?.failed">{{ nl()!.stats?.failed ?? 0 }}</span></div>
+      </div>
+      @for (e of nl()!.sendErrors || []; track $index) { <p class="tiny text-danger mono">{{ e }}</p> }
+      @if (nl()!.status === 'sent') { <p class="tiny muted">Sent means handed to Resend for delivery. Opens and clicks are in the Resend dashboard.</p> }
+    </section>
+  }
+
+  <div class="seg block ed-tabs" aria-label="Editor or preview">
+    <button type="button" [class.on]="tab() === 'edit'" (click)="tab.set('edit')">{{ locked() ? 'Content' : 'Edit' }}</button>
+    <button type="button" [class.on]="tab() === 'preview'" (click)="tab.set('preview')">Preview</button>
+  </div>
+
+  <div class="ed">
+    <div class="pane" [class.on]="tab() === 'edit'">
+      @if (locked()) {
+        <div class="notice">This newsletter has been sent, so it can't be changed. Duplicate it to send a new version.</div>
+      } @else if (nl()!.status === 'scheduled') {
+        <div class="notice">Scheduled. Changes you save are what goes out. <button type="button" class="btn btn-ghost btn-sm" (click)="unschedule()">Cancel schedule</button></div>
+      }
+      <section class="card card-pad stack-sm form">
+        <div class="field">
+          <label for="nl-subject">Subject</label>
+          <input id="nl-subject" type="text" maxlength="200" [value]="subject()" [disabled]="locked()"
+                 (input)="setSubject($event)" (focus)="trackSubject($event)" />
+        </div>
+        <div class="field">
+          <label for="nl-pre">Preview text <span class="muted small">(shown after the subject in the inbox)</span></label>
+          <input id="nl-pre" type="text" maxlength="200" [value]="preheader()" [disabled]="locked()"
+                 (input)="setPreheader($event)" (focus)="trackPreheader($event)" />
+        </div>
+        @if (!locked()) {
+          <div class="vars">
+            <div class="vars-head">
+              <span class="section-title muted">Insert variable</span>
+              <span class="tiny muted">{{ inserter.target() ? 'into: ' + inserter.target() : 'tap a field first' }}</span>
+            </div>
+            <div class="chips">
+              @for (c of chips; track c.path) {
+                <button type="button" class="chip" [title]="c.token" (mousedown)="$event.preventDefault()" (click)="insertVar(c.path)">{{ c.label }}</button>
+              }
+            </div>
+          </div>
+        }
+      </section>
+
+      <kf-block-editor [(blocks)]="blocks" (blocksChange)="touch()" [inserter]="inserter" [readonly]="locked()" />
+
+      <div class="more only-phone">
+        <button type="button" class="btn btn-ghost btn-sm" (click)="duplicate()"><app-icon name="copy" [size]="15" /> Duplicate</button>
+        @if (!locked()) {
+          <button type="button" class="btn btn-ghost btn-sm text-danger" (click)="remove()"><app-icon name="trash" [size]="15" /> Delete</button>
+        }
+      </div>
+      <p class="tiny muted">Every newsletter ends with the shop footer and a personal one-click unsubscribe link.</p>
+    </div>
+
+    <div class="pane pv-pane" [class.on]="tab() === 'preview'">
+      <kf-email-preview [html]="rendered().html" [text]="rendered().text" [subject]="rendered().subject" [preheader]="preheader()" />
+    </div>
+  </div>
+
+  @if (!locked()) {
+    <div class="action-bar">
+      <button type="button" class="btn btn-ghost" [class.hide-phone]="!dirty()" (click)="save()" [disabled]="saving() || !dirty()">
+        @if (saving()) { <kf-loader [size]="18" inline /> } Save draft
+      </button>
+      <button type="button" class="btn" (click)="sendTest()" [disabled]="testing()">
+        @if (testing()) { <kf-loader [size]="18" inline /> } Test to me
+      </button>
+      @if (nl()!.status !== 'scheduled') {
+        <button type="button" class="btn" (click)="openSchedule()"><app-icon name="calendar" [size]="16" /> <span class="hide-phone">Schedule</span></button>
+      }
+      <button type="button" class="btn btn-primary" (click)="sendAll()" [disabled]="sending() || subscriberCount() === 0">
+        @if (sending()) { <kf-loader [size]="18" inline /> }
+        Send to {{ subscriberCount() }}
+      </button>
+    </div>
+  }
+</div>
+}
+
+@if (scheduling()) {
+  <kf-sheet title="Schedule newsletter" [subtitle]="'Goes to the ' + subscriberCount() + ' subscribers at that time (checked every 10 minutes).'" (closed)="scheduling.set(false)">
+    <div class="form">
+      <div class="field">
+        <label for="nl-at">Send at</label>
+        <input id="nl-at" type="datetime-local" [value]="scheduleAt()" (input)="scheduleAt.set($any($event.target).value)" />
+        <span class="hint">Your saved content at that moment is what goes out. Subscribers who unsubscribe before then are skipped.</span>
+      </div>
+    </div>
+    <ng-container sheet-actions>
+      <button type="button" class="btn" (click)="scheduling.set(false)">Cancel</button>
+      <button type="button" class="btn btn-primary" (click)="schedule()">Schedule</button>
+    </ng-container>
+  </kf-sheet>
+}

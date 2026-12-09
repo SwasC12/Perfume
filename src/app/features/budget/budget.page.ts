@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
+import { MoneyPipe, formatMoney } from '../../shared/money.pipe';
 import { FormsModule } from '@angular/forms';
 import { ShopAdminService } from '../../shop-admin.service';
 import { UiService } from '../../core/ui.service';
@@ -29,7 +30,7 @@ function numOrNull(v: unknown): number | null {
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, FormsModule, CurrencyPipe, DatePipe, IconComponent],
+  imports: [LottieComponent, FormsModule, MoneyPipe, DatePipe, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .head-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -47,7 +48,7 @@ function numOrNull(v: unknown): number | null {
       <h1 class="page-title">Budget</h1>
       <p class="page-sub">Income, costs and cash-ups</p>
     </div>
-    <div class="head-controls">
+    <div class="page-actions head-controls">
       @if (tab() === 'cashup') {
         <input type="date" aria-label="Cash-up day" [ngModel]="cashupDate()" (ngModelChange)="$event && cashupDate.set($event)" />
       } @else {
@@ -65,10 +66,10 @@ function numOrNull(v: unknown): number | null {
   @switch (tab()) {
     @case ('month') {
       <div class="grid-4">
-        <div class="card stat"><span class="stat-label">Income</span><span class="stat-value">{{ monthIncome() | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span><span class="stat-note">{{ monthOrders().length }} sale{{ monthOrders().length === 1 ? '' : 's' }}</span></div>
-        <div class="card stat"><span class="stat-label">Cost of goods</span><span class="stat-value">{{ monthCogs() | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span></div>
-        <div class="card stat"><span class="stat-label">Expenses</span><span class="stat-value">{{ monthExpensesTotal() | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span><span class="stat-note">{{ monthExpenses().length }} logged</span></div>
-        <div class="card stat"><span class="stat-label">Net</span><span class="stat-value" [class.net-pos]="monthNet() > 0" [class.net-neg]="monthNet() < 0">{{ monthNet() | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span></div>
+        <div class="card stat"><span class="stat-label">Income</span><span class="stat-value">{{ monthIncome() | money:0 }}</span><span class="stat-note">{{ monthOrders().length }} sale{{ monthOrders().length === 1 ? '' : 's' }}</span></div>
+        <div class="card stat"><span class="stat-label">Cost of goods</span><span class="stat-value">{{ monthCogs() | money:0 }}</span></div>
+        <div class="card stat"><span class="stat-label">Expenses</span><span class="stat-value">{{ monthExpensesTotal() | money:0 }}</span><span class="stat-note">{{ monthExpenses().length }} logged</span></div>
+        <div class="card stat"><span class="stat-label">Net</span><span class="stat-value" [class.net-pos]="monthNet() > 0" [class.net-neg]="monthNet() < 0">{{ monthNet() | money:0 }}</span></div>
       </div>
 
       <div class="split even">
@@ -78,7 +79,7 @@ function numOrNull(v: unknown): number | null {
             @for (c of byCategory(); track c.category) {
               <div class="cat-row">
                 <span class="small bold">{{ c.category }}</span>
-                <span class="num small">{{ c.amount | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+                <span class="num small">{{ c.amount | money }}</span>
                 <div class="bar"><i [style.width.%]="c.pct"></i></div>
               </div>
             } @empty {
@@ -92,11 +93,11 @@ function numOrNull(v: unknown): number | null {
             <div class="card-head"><h2>All time</h2></div>
             <div class="card-body">
               <dl class="kv">
-                <dt>Revenue</dt><dd class="num">{{ revenue() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</dd>
-                <dt>Cost of goods</dt><dd class="num">{{ cogs() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</dd>
-                <dt>Gross profit</dt><dd class="num">{{ revenue() - cogs() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</dd>
-                <dt>Expenses</dt><dd class="num">{{ expensesTotal() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</dd>
-                <dt class="bold">Net profit</dt><dd class="num bold" [class.net-neg]="netProfit() < 0">{{ netProfit() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</dd>
+                <dt>Revenue</dt><dd class="num">{{ revenue() | money }}</dd>
+                <dt>Cost of goods</dt><dd class="num">{{ cogs() | money }}</dd>
+                <dt>Gross profit</dt><dd class="num">{{ revenue() - cogs() | money }}</dd>
+                <dt>Expenses</dt><dd class="num">{{ expensesTotal() | money }}</dd>
+                <dt class="bold">Net profit</dt><dd class="num bold" [class.net-neg]="netProfit() < 0">{{ netProfit() | money }}</dd>
               </dl>
             </div>
           </div>
@@ -104,9 +105,9 @@ function numOrNull(v: unknown): number | null {
             <div class="card-head"><h2>Inventory on hand</h2></div>
             <div class="card-body stack-sm">
               <dl class="kv">
-                <dt>Cost value</dt><dd class="num">{{ invCost() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</dd>
-                <dt>Retail value</dt><dd class="num">{{ invRetail() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</dd>
-                <dt>Potential profit</dt><dd class="num">{{ invRetail() - invCost() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</dd>
+                <dt>Cost value</dt><dd class="num">{{ invCost() | money }}</dd>
+                <dt>Retail value</dt><dd class="num">{{ invRetail() | money }}</dd>
+                <dt>Potential profit</dt><dd class="num">{{ invRetail() - invCost() | money }}</dd>
               </dl>
               <p class="tiny muted">Set a “Cost per unit” on each product for these to be accurate.</p>
             </div>
@@ -118,7 +119,7 @@ function numOrNull(v: unknown): number | null {
     @case ('cashup') {
       <div class="grid-2">
         <div class="card stat"><span class="stat-label">Till sales</span><span class="stat-value">{{ cashupOrders().length }}</span><span class="stat-note">{{ cashupDate() | date:'EEE d MMM y' }}</span></div>
-        <div class="card stat"><span class="stat-label">Takings</span><span class="stat-value">{{ cashupTotal() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+        <div class="card stat"><span class="stat-label">Takings</span><span class="stat-value">{{ cashupTotal() | money }}</span></div>
       </div>
 
       @if (cashupOrders().length) {
@@ -130,7 +131,7 @@ function numOrNull(v: unknown): number | null {
                 <div class="list-item">
                   <span class="avatar"><app-icon [name]="m.method === 'cash' ? 'wallet' : 'receipt'" [size]="18" /></span>
                   <div class="li-main"><span class="li-title method">{{ m.method }}</span><span class="li-sub">{{ m.count }} sale{{ m.count === 1 ? '' : 's' }}</span></div>
-                  <div class="li-end"><span class="num">{{ m.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+                  <div class="li-end"><span class="num">{{ m.total | money }}</span></div>
                 </div>
               }
             </div>
@@ -141,7 +142,7 @@ function numOrNull(v: unknown): number | null {
               @for (i of cashupTopItems(); track i.name) {
                 <div class="list-item">
                   <div class="li-main"><span class="li-title">{{ i.name }}</span><span class="li-sub">× {{ i.qty }}</span></div>
-                  <div class="li-end"><span class="num">{{ i.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+                  <div class="li-end"><span class="num">{{ i.total | money }}</span></div>
                 </div>
               }
             </div>
@@ -159,7 +160,7 @@ function numOrNull(v: unknown): number | null {
     @case ('expenses') {
       <div class="split">
         <div class="stack">
-          <p class="section-title muted">{{ monthLabel() }} · {{ monthExpensesTotal() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</p>
+          <p class="section-title muted">{{ monthLabel() }} · {{ monthExpensesTotal() | money }}</p>
           <div class="list">
             @for (e of monthExpensesShown(); track e.id) {
               <div class="list-item">
@@ -167,7 +168,7 @@ function numOrNull(v: unknown): number | null {
                   <span class="li-title">{{ e.category }}</span>
                   <span class="li-sub">{{ e.date | date:'d MMM' }}{{ e.description ? ' · ' + e.description : '' }}</span>
                 </div>
-                <div class="li-end"><span class="num">{{ e.amount | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+                <div class="li-end"><span class="num">{{ e.amount | money }}</span></div>
                 <button class="btn btn-ghost btn-icon btn-sm" (click)="removeExpense(e)" aria-label="Delete expense"><app-icon name="trash" [size]="16" /></button>
               </div>
             } @empty {
@@ -248,7 +249,7 @@ export class BudgetPage {
   // ----------------------------------------------------------- month
   readonly monthLabel = computed(() => {
     const [y, m] = this.month().split('-').map(Number);
-    return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    return new Date(y, m - 1, 1).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' });
   });
   readonly monthOrders = computed(() => {
     const [s, e] = monthRange(this.month());
@@ -315,14 +316,14 @@ export class BudgetPage {
       this.ui.toast('Expense added', 'ok');
       this.expense = this.emptyExpense();
     } catch {
-      this.ui.toast('Save failed — signed in?', 'err');
+      this.ui.toast('Save failed — are you signed in?', 'err');
     } finally {
       this.adding.set(false);
     }
   }
 
   async removeExpense(e: Expense): Promise<void> {
-    const amt = "R" + (+Number(e.amount || 0).toFixed(2));
+    const amt = formatMoney(e.amount || 0);
     if (!(await this.ui.confirm({ title: 'Delete expense?', message: `Delete this ${amt} ${e.category.toLowerCase()} expense?`, confirmLabel: 'Delete', danger: true }))) return;
     try {
       await this.shop.deleteExpense(e.id);

@@ -1,5 +1,5 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { MoneyPipe } from '../../shared/money.pipe';
 import { Router } from '@angular/router';
 import { CustomerDisplayService, DisplayLine, DisplayState } from '../../core/customer-display.service';
 import { ShopAdminService } from '../../shop-admin.service';
@@ -22,7 +22,7 @@ const SHOWCASE_MS = 6000;
  */
 @Component({
   standalone: true,
-  imports: [CurrencyPipe],
+  imports: [MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="cd" [class.paid]="mode() === 'paid'">
@@ -47,37 +47,37 @@ const SHOWCASE_MS = 6000;
         @switch (mode()) {
           @case ('paid') {
             <h1 class="big">Thank you!</h1>
-            <p class="sub">Paid {{ state()?.total | currency:'ZAR':'symbol-narrow':'1.2-2' }}{{ state()?.method === 'cash' && state()?.change ? ' · change ' + (state()!.change | currency:'ZAR':'symbol-narrow':'1.2-2') : '' }}</p>
-            @if ((state()?.discount ?? 0) > 0) { <p class="saved">You saved {{ state()!.discount | currency:'ZAR':'symbol-narrow':'1.0-2' }}{{ state()?.promoName ? ' · ' + state()!.promoName : '' }}</p> }
+            <p class="sub">Paid {{ state()?.total | money:2 }}{{ state()?.method === 'cash' && state()?.change ? ' · change ' + (state()!.change | money:2 ) : '' }}</p>
+            @if ((state()?.discount ?? 0) > 0) { <p class="saved">You saved {{ state()!.discount | money }}{{ state()?.promoName ? ' · ' + state()!.promoName : '' }}</p> }
             <p class="hint">Enjoy your fragrance ✨</p>
           }
           @case ('cart') {
             @if (focus(); as f) {
               <p class="eyebrow">{{ f.size || '' }}</p>
               <h1 class="name">{{ short(f.name) }}</h1>
-              <p class="price">{{ f.price | currency:'ZAR':'symbol-narrow':'1.0-2' }}@if (f.qty > 1) { <span> × {{ f.qty }}</span> }</p>
+              <p class="price">{{ f.price | money }}@if (f.qty > 1) { <span> × {{ f.qty }}</span> }</p>
             }
             <div class="cart">
               @for (l of state()?.lines ?? []; track l.productId + (l.size || '') + (l.gift ? '|gift' : '')) {
                 @if (l.gift) {
                   <div class="row gift"><span class="nm">🎁 {{ l.qty }} × {{ short(l.name) }}</span><span>FREE</span></div>
                 } @else {
-                  <div class="row"><span class="nm">{{ l.qty }} × {{ short(l.name) }}</span><span>{{ l.price * l.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+                  <div class="row"><span class="nm">{{ l.qty }} × {{ short(l.name) }}</span><span>{{ l.price * l.qty | money }}</span></div>
                 }
               }
               @if ((state()?.discount ?? 0) > 0) {
-                <div class="row disc"><span class="nm">{{ state()?.promoName || 'Discount' }}</span><span>−{{ state()!.discount | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+                <div class="row disc"><span class="nm">{{ state()?.promoName || 'Discount' }}</span><span>−{{ state()!.discount | money }}</span></div>
               } @else if (state()?.promoName) {
                 <div class="row disc"><span class="nm">{{ state()?.promoName }}</span><span>✓</span></div>
               }
-              <div class="row total"><span>Total</span><span>{{ state()?.total | currency:'ZAR':'symbol-narrow':'1.2-2' }}</span></div>
+              <div class="row total"><span>Total</span><span>{{ state()?.total | money:2 }}</span></div>
             </div>
           }
           @default {
             @if (show(); as s) {
               <p class="eyebrow">Inspired by</p>
               <h1 class="name">{{ short(s.name) }}</h1>
-              <p class="price">from {{ s.price | currency:'ZAR':'symbol-narrow':'1.0-0' }}</p>
+              <p class="price">from {{ s.price | money:0 }}</p>
             } @else {
               <h1 class="name">Welcome</h1>
             }

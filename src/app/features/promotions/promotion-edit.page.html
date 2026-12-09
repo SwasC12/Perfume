@@ -6,7 +6,7 @@
       <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
       <h3>Promotion not found</h3>
       <p>It may have been deleted.</p>
-      <a class="btn btn-primary" routerLink="/promotions">Back to promotions</a>
+      <a class="btn" routerLink="/promotions">Back to promotions</a>
     </div></div>
   </div>
 } @else {
@@ -322,7 +322,7 @@
                     <button type="button" class="btn btn-ghost btn-icon btn-sm" (click)="removeGift(i)" aria-label="Remove gift"><app-icon name="trash" [size]="16" /></button>
                   </div>
                   @if (err('mech.gift.' + i); as e) { <span class="error">{{ e }}</span> }
-                  @else if (giftValue(g) != null) { <span class="tiny muted">Worth R{{ giftValue(g) }} each (product price).</span> }
+                  @else if (giftValue(g) != null) { <span class="tiny muted">Worth {{ giftValue(g) | money }} each (product price).</span> }
                 }
                 @if (err('mech.gifts'); as e) { <span class="error">{{ e }}</span> }
                 <button type="button" class="btn btn-sm" style="align-self: flex-start" (click)="addGift()"><app-icon name="plus" [size]="14" /> Add free gift</button>

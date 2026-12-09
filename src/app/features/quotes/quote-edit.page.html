@@ -85,7 +85,7 @@
             </span>
             <span class="tile-name">{{ shortName(t.p.name) }}</span>
             <span class="tile-price">
-              {{ t.from | currency:'ZAR':'symbol-narrow':'1.0-0' }}
+              {{ t.from | money:0 }}
               @if (t.multi) { <span class="tile-sizes">· {{ t.opts.length }} sizes</span> }
             </span>
           </button>
@@ -137,11 +137,11 @@
       <span class="bar-count" [class.on]="itemCount()">{{ itemCount() }}</span>
       <span class="bar-txt">
         <span class="bar-label">
-          @if (discountAmount() > 0) { <span class="text-ok">−{{ discountAmount() | currency:'ZAR':'symbol-narrow':'1.0-0' }} · </span> }
+          @if (discountAmount() > 0) { <span class="text-ok">−{{ discountAmount() | money:0 }} · </span> }
           @else if (giftCount()) { <span class="text-ok">+gift · </span> }
           {{ itemCount() ? (itemCount() === 1 ? '1 item' : itemCount() + ' items') + ' · view' : (picked() ? (picked()!.name || 'Customer') + ' · no items' : 'No items yet') }}
         </span>
-        <strong class="num">{{ total() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</strong>
+        <strong class="num">{{ total() | money }}</strong>
       </span>
       @if (cart().length) { <app-icon name="chevron-down" [size]="18" class="flip" /> }
     </button>
@@ -157,7 +157,7 @@
         <button type="button" class="size-btn" [class.na]="!o.avail" (click)="pick(t, o.key)">
           <span class="size-name">{{ o.size.size }}</span>
           <span class="size-stock">{{ optStock(o) }}</span>
-          <span class="size-price num">{{ o.price | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+          <span class="size-price num">{{ o.price | money }}</span>
         </button>
       }
     </div>
@@ -265,10 +265,10 @@
               } @else if (sizeLabel(l)) {
                 <span>{{ sizeLabel(l) }}</span>
               }
-              <span class="num">{{ unit(l) | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+              <span class="num">{{ unit(l) | money }}</span>
             </span>
             @if (lineSavings().get(i); as s) {
-              <span class="line-save">−{{ s | currency:'ZAR':'symbol-narrow':'1.0-2' }} · {{ applied()?.name }}</span>
+              <span class="line-save">−{{ s | money }} · {{ applied()?.name }}</span>
             }
           </div>
           <div class="stepper">
@@ -280,10 +280,10 @@
           </div>
           <span class="line-total num">
             @if (lineSavings().get(i); as s) {
-              <s class="faint">{{ unit(l) * l.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}</s>
-              {{ unit(l) * l.qty - s | currency:'ZAR':'symbol-narrow':'1.0-2' }}
+              <s class="faint">{{ unit(l) * l.qty | money }}</s>
+              {{ unit(l) * l.qty - s | money }}
             } @else {
-              {{ unit(l) * l.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}
+              {{ unit(l) * l.qty | money }}
             }
           </span>
         </div>
@@ -346,17 +346,17 @@
 <ng-template #totalsTpl>
   <div class="totals">
     @if (applied() || fee()) {
-      <div><span class="muted">Subtotal</span><span class="num">{{ subtotal() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+      <div><span class="muted">Subtotal</span><span class="num">{{ subtotal() | money }}</span></div>
     }
     @if (applied(); as a) {
       <div class="text-ok">
         <span class="ellipsis">{{ a.name }}</span>
-        <span class="num">{{ a.discount > 0 ? '−' + (a.discount | currency:'ZAR':'symbol-narrow':'1.0-2') : a.deliveryWaived ? 'Free delivery' : 'Free gift' }}</span>
+        <span class="num">{{ a.discount > 0 ? '−' + (a.discount | money ) : a.deliveryWaived ? 'Free delivery' : 'Free gift' }}</span>
       </div>
     }
     @if (deliveryMethod() === 'delivery') {
-      <div><span class="muted">Delivery</span><span class="num">{{ chargedFee() ? (chargedFee() | currency:'ZAR':'symbol-narrow':'1.0-2') : 'Free' }}</span></div>
+      <div><span class="muted">Delivery</span><span class="num">{{ chargedFee() ? (chargedFee() | money ) : 'Free' }}</span></div>
     }
-    <div class="grand"><span>Total</span><span class="num">{{ total() | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+    <div class="grand"><span>Total</span><span class="num">{{ total() | money }}</span></div>
   </div>
 </ng-template>

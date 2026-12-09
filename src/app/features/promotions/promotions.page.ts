@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
+import { MoneyPipe } from '../../shared/money.pipe';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ShopAdminService } from '../../shop-admin.service';
@@ -40,7 +41,7 @@ const STATUS_ORDER: PromoStatus[] = ['active', 'scheduled', 'draft', 'paused', '
 @Component({
   standalone: true,
   imports: [
-    LottieComponent, FormsModule, RouterLink, CurrencyPipe, DecimalPipe, IconComponent, SheetComponent, LoaderComponent,
+    LottieComponent, FormsModule, RouterLink, MoneyPipe, DecimalPipe, IconComponent, SheetComponent, LoaderComponent,
     SelectRowDirective, SelectionBarComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

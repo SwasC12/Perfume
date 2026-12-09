@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { MoneyPipe } from '../../shared/money.pipe';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -24,7 +24,7 @@ type NextAction =
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, RouterLink, CurrencyPipe, FormsModule, IconComponent, SheetComponent],
+  imports: [LottieComponent, RouterLink, MoneyPipe, FormsModule, IconComponent, SheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './order-detail.page.html',
   styleUrl: './order-detail.page.scss',

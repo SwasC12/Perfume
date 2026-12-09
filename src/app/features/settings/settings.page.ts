@@ -6,6 +6,7 @@ import { FieldScanService } from '../../core/field-scan.service';
 import { StoreSettings } from '../../models';
 import { BEEP_TONES, Cue, SoundManager, SoundPrefs } from '../../sound/sound-manager';
 import { isNative } from '../../notifications';
+import { LoaderComponent } from '../../shared/loader.component';
 
 /** Fields this screen edits. Everything else on the doc (bank details,
  *  placeholder images…) is kept exactly as it is in Firestore. */
@@ -24,7 +25,7 @@ function defaultSettings(): StoreSettings {
 
 @Component({
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, LoaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .sw-list { display: flex; flex-direction: column; gap: 6px; }
@@ -44,11 +45,7 @@ function defaultSettings(): StoreSettings {
   </header>
 
   @if (!loaded()) {
-    <div class="card card-pad stack">
-      <div class="skeleton" style="height: 20px; width: 40%"></div>
-      <div class="skeleton" style="height: 42px"></div>
-      <div class="skeleton" style="height: 42px"></div>
-    </div>
+    <kf-loader label="Loading settings…" />
   } @else {
     <h2 class="section-title muted">Store</h2>
 
@@ -67,11 +64,11 @@ function defaultSettings(): StoreSettings {
     </section>
 
     <section class="card">
-      <div class="card-head"><h3>Delivery &amp; pickup</h3></div>
+      <div class="card-head"><h3>Delivery &amp; collection</h3></div>
       <div class="card-body form">
         <div class="sw-list">
           <label class="switch"><input type="checkbox" [(ngModel)]="form.deliveryEnabled" /><span></span> Offer delivery</label>
-          <label class="switch"><input type="checkbox" [(ngModel)]="form.collectionEnabled" /><span></span> Offer pickup (free)</label>
+          <label class="switch"><input type="checkbox" [(ngModel)]="form.collectionEnabled" /><span></span> Offer collection (free)</label>
         </div>
         <div class="field-row">
           <div class="field">
@@ -85,7 +82,7 @@ function defaultSettings(): StoreSettings {
           </div>
         </div>
         <div class="field">
-          <label for="s-colnote">Pickup note</label>
+          <label for="s-colnote">Collection note</label>
           <input id="s-colnote" type="text" [(ngModel)]="form.collectionNote" placeholder="Where / how customers collect" />
         </div>
       </div>

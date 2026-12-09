@@ -11,13 +11,23 @@
     <nav class="side-nav">
       @for (g of groups; track g.key) {
         @if (itemsIn(g.key).length) {
-          <span class="side-group">{{ g.label }}</span>
+          @if (g.collapsible && isAdmin()) {
+            <button type="button" class="side-group side-group-btn" (click)="toggleGroup(g.key)" [attr.aria-expanded]="!isCollapsed(g)">
+              <span>{{ g.label }}</span>
+              @if (isCollapsed(g) && groupBadge(g.key); as b) { <span class="badge alert">{{ b }}</span> }
+              <app-icon name="chevron-down" [size]="14" [class.turned]="isCollapsed(g)" />
+            </button>
+          } @else {
+            <span class="side-group">{{ g.label }}</span>
+          }
+          @if (!isCollapsed(g)) {
           @for (n of itemsIn(g.key); track n.path) {
             <a class="side-link" [routerLink]="'/' + n.path" routerLinkActive="on">
               <app-icon [name]="n.icon" [size]="18" />
               <span>{{ n.label }}</span>
               @if (badge(n.path); as b) { <span class="badge alert">{{ b }}</span> }
             </a>
+          }
           }
         }
       }

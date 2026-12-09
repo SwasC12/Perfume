@@ -193,13 +193,16 @@
 
     <details class="card more">
       <summary>
-        <span class="more-t"><app-icon name="droplet" [size]="17" /> Description &amp; scent notes</span>
+        <span class="more-t"><app-icon name="droplet" [size]="17" /> Description &amp; scent notes
+          @if (rumiCopy(f.description) || rumiCopy(f.longDescription)) { <span class="pill warn">Copied from Rumi</span> }
+        </span>
         <app-icon name="chevron-down" [size]="18" class="chev" />
       </summary>
       <div class="more-body">
         <div class="field">
           <label for="pe-desc">Short description</label>
           <textarea id="pe-desc" rows="2" [(ngModel)]="f.description"></textarea>
+          @if (rumiCopy(f.description)) { <p class="notice warn small"><app-icon name="alert" [size]="15" /> <span>Looks copied from Rumi (mentions oil, alcohol-free or 50ml to 1 litre). Please rewrite it in your own words.</span></p> }
         </div>
         <div class="field-row three">
           <div class="field"><label for="pe-nt">Top notes</label><input id="pe-nt" type="text" [(ngModel)]="f.notesTop" /></div>
@@ -209,6 +212,7 @@
         <div class="field">
           <label for="pe-long">Long description</label>
           <textarea id="pe-long" rows="4" [(ngModel)]="f.longDescription"></textarea>
+          @if (rumiCopy(f.longDescription)) { <p class="notice warn small"><app-icon name="alert" [size]="15" /> <span>Looks copied from Rumi (mentions oil, alcohol-free or 50ml to 1 litre). Please rewrite it in your own words.</span></p> }
         </div>
       </div>
     </details>

@@ -17,11 +17,11 @@ export function deliveryLine(o: Order): string {
 }
 
 export function orderDate(ms: number): string {
-  return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(ms).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function orderDateTime(ms: number): string {
-  return new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return new Date(ms).toLocaleString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 /** "just now", "5m ago", "3h ago", "2d ago", else a short date. */
@@ -32,7 +32,7 @@ export function timeAgo(ms: number): string {
   if (s < 3600) return Math.floor(s / 60) + 'm ago';
   if (s < 86400) return Math.floor(s / 3600) + 'h ago';
   if (s < 86400 * 7) return Math.floor(s / 86400) + 'd ago';
-  return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return new Date(ms).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
 }
 
 export function itemCount(o: Order): number {

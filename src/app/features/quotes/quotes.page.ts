@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { MoneyPipe } from '../../shared/money.pipe';
 import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../icon.component';
 import { LoaderComponent } from '../../shared/loader.component';
@@ -14,7 +14,7 @@ const PAGE = 100;
 
 @Component({
   standalone: true,
-  imports: [RouterLink, CurrencyPipe, IconComponent, LoaderComponent, LottieComponent],
+  imports: [RouterLink, MoneyPipe, IconComponent, LoaderComponent, LottieComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
 <div class="page">
@@ -71,7 +71,7 @@ const PAGE = 100;
             <span class="li-sub ellipsis">{{ r.q.customer?.name || r.q.customer?.phone || 'No customer' }} · {{ units(r.q) }} item{{ units(r.q) === 1 ? '' : 's' }}</span>
           </div>
           <div class="li-end">
-            <span class="num">{{ r.q.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
+            <span class="num">{{ r.q.total | money }}</span>
             @if (r.expiry) {
               <span class="tiny" [class.text-danger]="r.status === 'expired'" [class.text-warn]="r.soon" [class.muted]="r.status !== 'expired' && !r.soon">{{ r.expiry }}</span>
             } @else {

@@ -1,3 +1,4 @@
+import { MoneyPipe, formatMoney } from '../../shared/money.pipe';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -23,7 +24,7 @@ type Section = 'basics' | 'mech' | 'elig' | 'cond' | 'limits' | 'priority';
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, FormsModule, NgTemplateOutlet, RouterLink, IconComponent, LoaderComponent, SelectorPickerComponent, CondGroupComponent, CartSimulatorComponent],
+  imports: [LottieComponent, FormsModule, NgTemplateOutlet, RouterLink, IconComponent, LoaderComponent, SelectorPickerComponent, CondGroupComponent, CartSimulatorComponent, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './promotion-edit.page.html',
   styleUrl: './promotion-edit.page.scss',
@@ -131,7 +132,7 @@ export class PromotionEditPage {
     const ch = [f.online && 'online', f.pos && 'till'].filter(Boolean).join(' & ') || 'no channel';
     const inc = selectorSummary(f.include, this.nameOf), exc = selectorSummary(f.exclude, this.nameOf);
     const nCond = countConditions(f.conditions) + (f.minSpend ? 1 : 0) + (f.minQty ? 1 : 0);
-    const lim = [f.totalUses != null && `${f.totalUses} total`, f.perCustomer && `${f.perCustomer}/customer`, f.maxDiscount && `max R${f.maxDiscount}`].filter(Boolean);
+    const lim = [f.totalUses != null && `${f.totalUses} total`, f.perCustomer && `${f.perCustomer}/customer`, f.maxDiscount && `max ${formatMoney(f.maxDiscount)}`].filter(Boolean);
     return {
       basics: `${f.method === 'coupon' ? 'Code ' + (f.code.toUpperCase() || '…') : 'Automatic'} · ${ch} · ${STATUS_LABEL[f.state]}`,
       mech: f.type ? rewardSummary(p, this.nameOf) : 'Choose a type',

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { MoneyPipe } from '../../shared/money.pipe';
 import { RouterLink } from '@angular/router';
 import { ShopAdminService } from '../../shop-admin.service';
 import { PromotionsService } from '../../promotions/promotions.service';
@@ -13,7 +13,7 @@ import { LottieComponent } from '../../shared/lottie.component';
 
 @Component({
   standalone: true,
-  imports: [LottieComponent, RouterLink, CurrencyPipe, IconComponent, LoaderComponent],
+  imports: [LottieComponent, RouterLink, MoneyPipe, IconComponent, LoaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .stats { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -50,10 +50,10 @@ import { LottieComponent } from '../../shared/lottie.component';
   } @else {
     <div class="stats">
       <div class="card stat"><span class="stat-label">Orders</span><span class="stat-value">{{ s().orderCount }}</span><span class="stat-note">{{ range() }}</span></div>
-      <div class="card stat"><span class="stat-label">Discount given</span><span class="stat-value">{{ s().discount | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span>
-        @if (s().deliveryWaived) { <span class="stat-note">+ {{ s().deliveryWaived | currency:'ZAR':'symbol-narrow':'1.0-0' }} delivery waived</span> }</div>
-      <div class="card stat"><span class="stat-label">Sales on those orders</span><span class="stat-value">{{ s().sales | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span><span class="stat-note">what customers paid</span></div>
-      <div class="card stat"><span class="stat-label">Average order</span><span class="stat-value">{{ s().aov | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span><span class="stat-note">{{ s().units }} bottle{{ s().units === 1 ? '' : 's' }}@if (s().giftUnits) { · {{ s().giftUnits }} gift item{{ s().giftUnits === 1 ? '' : 's' }} }</span></div>
+      <div class="card stat"><span class="stat-label">Discount given</span><span class="stat-value">{{ s().discount | money:0 }}</span>
+        @if (s().deliveryWaived) { <span class="stat-note">+ {{ s().deliveryWaived | money:0 }} delivery waived</span> }</div>
+      <div class="card stat"><span class="stat-label">Sales on those orders</span><span class="stat-value">{{ s().sales | money:0 }}</span><span class="stat-note">what customers paid</span></div>
+      <div class="card stat"><span class="stat-label">Average order</span><span class="stat-value">{{ s().aov | money:0 }}</span><span class="stat-note">{{ s().units }} bottle{{ s().units === 1 ? '' : 's' }}@if (s().giftUnits) { · {{ s().giftUnits }} gift item{{ s().giftUnits === 1 ? '' : 's' }} }</span></div>
     </div>
     @if (s().pendingCount || s().cancelledCount) {
       <p class="tiny muted">Not counted: {{ s().pendingCount }} awaiting payment, {{ s().cancelledCount }} cancelled.</p>
@@ -66,7 +66,7 @@ import { LottieComponent } from '../../shared/lottie.component';
           @for (t of s().topProducts; track t.key) {
             <div class="bar-row">
               <span class="ellipsis">{{ t.name }} <span class="muted small">{{ t.size }}</span></span>
-              <span class="num small">{{ t.qty }} · {{ t.sales | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span>
+              <span class="num small">{{ t.qty }} · {{ t.sales | money:0 }}</span>
               <div class="bar"><i [style.width.%]="100 * t.qty / s().topProducts[0].qty"></i></div>
             </div>
           } @empty { <p class="small muted">No products recorded on these orders.</p> }
@@ -79,7 +79,7 @@ import { LottieComponent } from '../../shared/lottie.component';
           @for (c of s().byChannel; track c.channel) {
             <div class="bar-row">
               <span>{{ c.channel === 'pos' ? 'Till (POS)' : 'Online' }}</span>
-              <span class="num small">{{ c.orders }} order{{ c.orders === 1 ? '' : 's' }} · {{ c.sales | currency:'ZAR':'symbol-narrow':'1.0-0' }} · −{{ c.discount | currency:'ZAR':'symbol-narrow':'1.0-0' }}</span>
+              <span class="num small">{{ c.orders }} order{{ c.orders === 1 ? '' : 's' }} · {{ c.sales | money:0 }} · −{{ c.discount | money:0 }}</span>
               <div class="bar"><i [style.width.%]="100 * c.orders / s().orderCount"></i></div>
             </div>
           }
@@ -96,7 +96,7 @@ import { LottieComponent } from '../../shared/lottie.component';
               <span class="li-title"><span class="mono">{{ o.reference }}</span> <span class="pill" [attr.data-status]="o.status">{{ o.status }}</span></span>
               <span class="li-sub ellipsis">{{ o.customer.name || 'Walk-in' }} · {{ o.channel === 'pos' ? 'Till' : 'Online' }} · {{ dateTime(o.createdAt) }}</span>
             </div>
-            <div class="li-end"><span class="num">{{ o.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span><span class="tiny text-ok">−{{ saving(o) | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+            <div class="li-end"><span class="num">{{ o.total | money }}</span><span class="tiny text-ok">−{{ saving(o) | money }}</span></div>
           </a>
         }
       </div>
@@ -116,7 +116,7 @@ import { LottieComponent } from '../../shared/lottie.component';
       } @else if (!records()!.length) {
         <span class="muted">No redemption records{{ isClassic() ? ' — classic-code orders placed before the new engine have none; the orders above still count.' : ' yet.' }}</span>
       } @else {
-        <p>{{ records()!.length }} recorded redemption{{ records()!.length === 1 ? '' : 's' }} (these drive the usage limits) · {{ recordedAmount() | currency:'ZAR':'symbol-narrow':'1.0-2' }} off in total.</p>
+        <p>{{ records()!.length }} recorded redemption{{ records()!.length === 1 ? '' : 's' }} (these drive the usage limits) · {{ recordedAmount() | money }} off in total.</p>
         @if (overLimit()) { <p class="text-warn">{{ overLimit() }} were made offline at the till and went over a limit when they synced.</p> }
       }
     </div>
@@ -153,7 +153,7 @@ export class PromotionRedemptionsPage {
   readonly range = computed(() => {
     const s = this.s();
     if (!s.firstAt || !s.lastAt) return '';
-    const d = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    const d = (ms: number) => new Date(ms).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
     return s.firstAt === s.lastAt ? d(s.firstAt) : `${d(s.firstAt)} – ${d(s.lastAt)}`;
   });
 

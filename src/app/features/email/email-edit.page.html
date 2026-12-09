@@ -1,0 +1,97 @@
+@if (!info()) {
+  <div class="page narrow">
+    <div class="card"><div class="empty">
+      <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
+      <h3>Email not found</h3>
+      <p>This isn't one of the shop's emails.</p>
+      <a class="btn" routerLink="/emails">Back to emails</a>
+    </div></div>
+  </div>
+} @else if (!ready()) {
+  <div class="page"><kf-loader label="Loading email…" /></div>
+} @else {
+<div class="page">
+  <header class="page-head compact">
+    <div>
+      <a class="back" routerLink="/emails"><app-icon name="chevron-left" [size]="16" /> Emails</a>
+      <h1 class="page-title row nowrap">
+        <span class="ellipsis">{{ info()!.title }}</span>
+        <span class="pill" [class.info]="!!saved()">{{ saved() ? 'customised' : 'default' }}</span>
+        @if (dirty()) { <span class="pill warn">unsaved</span> }
+      </h1>
+      <p class="page-sub">{{ info()!.when }}</p>
+    </div>
+  </header>
+
+  <div class="seg block ed-tabs" aria-label="Editor or preview">
+    <button type="button" [class.on]="tab() === 'edit'" (click)="tab.set('edit')">Edit</button>
+    <button type="button" [class.on]="tab() === 'preview'" (click)="tab.set('preview')">Preview</button>
+  </div>
+
+  <div class="ed">
+    <div class="pane" [class.on]="tab() === 'edit'">
+      <section class="card card-pad stack-sm form">
+        <div class="field">
+          <label for="em-subject">Subject</label>
+          <input id="em-subject" type="text" maxlength="200" [value]="subject()"
+                 (input)="setSubject($event)" (focus)="trackSubject($event)" />
+        </div>
+        <div class="field">
+          <label for="em-pre">Preview text <span class="muted small">(shown after the subject in the inbox)</span></label>
+          <input id="em-pre" type="text" maxlength="200" [value]="preheader()"
+                 (input)="setPreheader($event)" (focus)="trackPreheader($event)" />
+        </div>
+        <div class="vars">
+          <div class="vars-head">
+            <span class="section-title muted">Insert variable</span>
+            <span class="tiny muted">{{ inserter.target() ? 'into: ' + inserter.target() : 'tap a field first' }}</span>
+          </div>
+          <div class="chips">
+            @for (c of chips(); track c.path) {
+              <button type="button" class="chip" [title]="c.token"
+                      (mousedown)="$event.preventDefault()" (click)="insertVar(c.path)">{{ c.label }}</button>
+            }
+          </div>
+        </div>
+      </section>
+
+      <kf-block-editor [(blocks)]="blocks" (blocksChange)="touch()" [orderBlocks]="isOrder()"
+                       [variables]="info()!.variables" [inserter]="inserter" />
+
+      <section class="card card-pad">
+        <div class="more">
+          <button type="button" class="btn btn-soft btn-sm" (click)="resetToDefault()"><app-icon name="refresh" [size]="15" /> Reset to default</button>
+          @if (saved()) {
+            <button type="button" class="btn btn-ghost btn-sm text-danger" (click)="removeCustom()"><app-icon name="trash" [size]="15" /> Use built-in email</button>
+          }
+        </div>
+        <p class="tiny muted mt-1">Until you save, customers keep getting the {{ saved() ? 'last saved design' : 'built-in email' }}.</p>
+      </section>
+    </div>
+
+    <div class="pane pv-pane" [class.on]="tab() === 'preview'">
+      @if (canUseReal()) {
+        <div class="sample-row">
+          <span class="small muted">Preview with</span>
+          <div class="seg">
+            <button type="button" [class.on]="sample() === 'sample'" (click)="sample.set('sample')">Sample data</button>
+            <button type="button" [class.on]="sample() === 'real'" (click)="sample.set('real')">{{ isOrder() ? 'Latest real order' : 'A real product' }}</button>
+          </div>
+        </div>
+      }
+      <kf-email-preview [html]="rendered().html" [text]="rendered().text" [subject]="rendered().subject" [preheader]="preheader()" />
+    </div>
+  </div>
+
+  <div class="action-bar">
+    <button type="button" class="btn" (click)="sendTest()" [disabled]="testing()">
+      @if (testing()) { <kf-loader [size]="18" inline /> } @else { <app-icon name="share" [size]="16" /> }
+      Send test to me
+    </button>
+    <button type="button" class="btn btn-primary" (click)="save()" [disabled]="saving() || !dirty()">
+      @if (saving()) { <kf-loader [size]="18" inline /> }
+      Save
+    </button>
+  </div>
+</div>
+}

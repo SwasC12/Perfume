@@ -1,0 +1,264 @@
+<div class="blocks">
+  @for (b of blocks(); track b.id; let i = $index; let first = $first; let last = $last) {
+    <div class="blk" [class.open]="open() === b.id">
+      <div class="blk-head">
+        <button type="button" class="blk-title" (click)="toggle(b.id)" [attr.aria-expanded]="open() === b.id">
+          <span class="blk-type">{{ label(b.type) }}</span>
+          <span class="blk-sum ellipsis">{{ summary(b) }}</span>
+          @if (b.showIf) { <span class="pill info">if {{ varLabel(b.showIf).toLowerCase() }}</span> }
+        </button>
+        @if (!readonly()) {
+          <div class="blk-tools">
+            <button type="button" class="btn btn-ghost btn-icon btn-sm" [disabled]="first" (click)="move(i, -1)" aria-label="Move up" title="Move up">
+              <app-icon name="chevron-down" class="flip" [size]="16" />
+            </button>
+            <button type="button" class="btn btn-ghost btn-icon btn-sm" [disabled]="last" (click)="move(i, 1)" aria-label="Move down" title="Move down">
+              <app-icon name="chevron-down" [size]="16" />
+            </button>
+            <button type="button" class="btn btn-ghost btn-icon btn-sm hide-phone" (click)="duplicate(i)" aria-label="Duplicate" title="Duplicate">
+              <app-icon name="copy" [size]="15" />
+            </button>
+            <button type="button" class="btn btn-ghost btn-icon btn-sm text-danger" (click)="remove(i)" aria-label="Delete block" title="Delete">
+              <app-icon name="trash" [size]="15" />
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (open() === b.id && !readonly()) {
+        <div class="blk-body form">
+          @switch (b.type) {
+            @case ('heading') {
+              <div class="field">
+                <label [attr.for]="'t-' + b.id">Heading</label>
+                <input [id]="'t-' + b.id" type="text" maxlength="300" [value]="b.text || ''"
+                       (input)="set(b.id, 'text', $event)" (focus)="track($event, 'Heading', b.id, 'text')" />
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label>Size</label>
+                  <div class="seg">
+                    <button type="button" [class.on]="b.size === 'lg'" (click)="patch(b.id, { size: 'lg' })">Large</button>
+                    <button type="button" [class.on]="!b.size" (click)="patch(b.id, { size: undefined })">Normal</button>
+                    <button type="button" [class.on]="b.size === 'md' || b.size === 'sm'" (click)="patch(b.id, { size: 'sm' })">Small</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Align</label>
+                  <div class="seg">
+                    <button type="button" [class.on]="b.align !== 'center'" (click)="patch(b.id, { align: undefined })">Left</button>
+                    <button type="button" [class.on]="b.align === 'center'" (click)="patch(b.id, { align: 'center' })">Centre</button>
+                  </div>
+                </div>
+              </div>
+            }
+            @case ('text') {
+              <div class="field">
+                <label [attr.for]="'t-' + b.id">Text</label>
+                <textarea [id]="'t-' + b.id" rows="5" maxlength="5000" [value]="b.text || ''"
+                          (input)="set(b.id, 'text', $event)" (focus)="track($event, 'Text', b.id, 'text')"></textarea>
+                <span class="hint">**bold** · [link text](https://…) · blank line = new paragraph</span>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label>Size</label>
+                  <div class="seg">
+                    <button type="button" [class.on]="b.size === 'sm'" (click)="patch(b.id, { size: 'sm' })">Small</button>
+                    <button type="button" [class.on]="!b.size || b.size === 'md'" (click)="patch(b.id, { size: undefined })">Normal</button>
+                    <button type="button" [class.on]="b.size === 'lg'" (click)="patch(b.id, { size: 'lg' })">Large</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Align</label>
+                  <div class="seg">
+                    <button type="button" [class.on]="b.align !== 'center'" (click)="patch(b.id, { align: undefined })">Left</button>
+                    <button type="button" [class.on]="b.align === 'center'" (click)="patch(b.id, { align: 'center' })">Centre</button>
+                  </div>
+                </div>
+              </div>
+              <label class="switch"><input type="checkbox" [checked]="!!b.muted" (change)="patch(b.id, { muted: $any($event.target).checked || undefined })"><span></span> Grey (less important)</label>
+            }
+            @case ('button') {
+              <div class="field-row">
+                <div class="field">
+                  <label [attr.for]="'l-' + b.id">Label</label>
+                  <input [id]="'l-' + b.id" type="text" maxlength="80" [value]="b.label || ''"
+                         (input)="set(b.id, 'label', $event)" (focus)="track($event, 'Button label', b.id, 'label')" />
+                </div>
+                <div class="field">
+                  <label [attr.for]="'u-' + b.id">Link</label>
+                  <input [id]="'u-' + b.id" type="url" maxlength="1000" [placeholder]="urlPlaceholder" [value]="b.url || ''"
+                         (input)="set(b.id, 'url', $event)" (focus)="track($event, 'Button link', b.id, 'url')" />
+                </div>
+              </div>
+              <div class="field">
+                <label>Align</label>
+                <div class="seg">
+                  <button type="button" [class.on]="b.align !== 'center'" (click)="patch(b.id, { align: undefined })">Left</button>
+                  <button type="button" [class.on]="b.align === 'center'" (click)="patch(b.id, { align: 'center' })">Centre</button>
+                </div>
+              </div>
+            }
+            @case ('image') {
+              <div class="field">
+                <label [attr.for]="'s-' + b.id">Image address (https)</label>
+                <input [id]="'s-' + b.id" type="url" maxlength="1000" placeholder="https://res.cloudinary.com/…" [value]="b.src || ''"
+                       (input)="set(b.id, 'src', $event)" (focus)="track($event, 'Image address', b.id, 'src')" />
+                <span class="hint">Tip: copy an image link from the Images screen or a product.</span>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label [attr.for]="'a-' + b.id">Description (alt text)</label>
+                  <input [id]="'a-' + b.id" type="text" maxlength="300" [value]="b.alt || ''"
+                         (input)="set(b.id, 'alt', $event)" (focus)="track($event, 'Alt text', b.id, 'alt')" />
+                </div>
+                <div class="field">
+                  <label [attr.for]="'h-' + b.id">Link when tapped (optional)</label>
+                  <input [id]="'h-' + b.id" type="url" maxlength="1000" [value]="b.href || ''"
+                         (input)="set(b.id, 'href', $event)" (focus)="track($event, 'Image link', b.id, 'href')" />
+                </div>
+              </div>
+              <div class="field">
+                <label [attr.for]="'w-' + b.id">Width {{ b.width || 544 }}px</label>
+                <input [id]="'w-' + b.id" type="range" min="80" max="544" step="8" [value]="b.width || 544" (input)="setNum(b.id, 'width', $event)" />
+              </div>
+            }
+            @case ('spacer') {
+              <div class="field">
+                <label [attr.for]="'sp-' + b.id">Height {{ b.height ?? 20 }}px</label>
+                <input [id]="'sp-' + b.id" type="range" min="4" max="96" step="4" [value]="b.height ?? 20" (input)="setNum(b.id, 'height', $event)" />
+              </div>
+            }
+            @case ('reference') {
+              <div class="field-row">
+                <div class="field">
+                  <label [attr.for]="'rl-' + b.id">Label</label>
+                  <input [id]="'rl-' + b.id" type="text" maxlength="80" [value]="b.text || ''"
+                         (input)="set(b.id, 'text', $event)" (focus)="track($event, 'Box label', b.id, 'text')" />
+                </div>
+                <div class="field">
+                  <label [attr.for]="'rv-' + b.id">Value</label>
+                  <input [id]="'rv-' + b.id" type="text" maxlength="200" [value]="b.value || ''"
+                         (input)="set(b.id, 'value', $event)" (focus)="track($event, 'Box value', b.id, 'value')" />
+                </div>
+              </div>
+            }
+            @case ('totals') {
+              <div class="field">
+                <label [attr.for]="'tt-' + b.id">Total line label</label>
+                <input [id]="'tt-' + b.id" type="text" maxlength="60" [value]="b.text || ''" (input)="set(b.id, 'text', $event)" />
+                <span class="hint">{{ hints.totals }}</span>
+              </div>
+            }
+            @case ('tracking') {
+              <div class="field-row">
+                <div class="field">
+                  <label [attr.for]="'tk-' + b.id">Title</label>
+                  <input [id]="'tk-' + b.id" type="text" maxlength="60" [value]="b.text || ''" (input)="set(b.id, 'text', $event)" />
+                </div>
+                <div class="field">
+                  <label [attr.for]="'tl-' + b.id">Link label</label>
+                  <input [id]="'tl-' + b.id" type="text" maxlength="80" [value]="b.label || ''" (input)="set(b.id, 'label', $event)" />
+                </div>
+              </div>
+              <p class="hint">{{ hints.tracking }}</p>
+            }
+            @case ('products') {
+              <div class="cards">
+                @for (c of b.products || []; track $index; let k = $index) {
+                  <div class="pcard">
+                    @if (c.imageUrl) { <img class="thumb sm" [src]="c.imageUrl" alt="" width="40" height="40" loading="lazy" decoding="async" /> }
+                    @else { <span class="thumb sm ph"></span> }
+                    <div class="pcard-main">
+                      <input type="text" maxlength="160" [value]="c.name" (input)="setCard(b.id, k, 'name', $event)" aria-label="Name" />
+                      <div class="pcard-row">
+                        <input type="text" maxlength="60" [value]="c.price" (input)="setCard(b.id, k, 'price', $event)" aria-label="Price" placeholder="Price" />
+                        <input type="text" maxlength="400" [value]="c.note || ''" (input)="setCard(b.id, k, 'note', $event)" aria-label="Short note" placeholder="Short note (optional)" />
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-icon btn-sm" (click)="removeProduct(b.id, k)" aria-label="Remove product"><app-icon name="x" [size]="15" /></button>
+                  </div>
+                } @empty {
+                  <p class="small muted">No products yet.</p>
+                }
+              </div>
+              <button type="button" class="btn btn-soft btn-sm" (click)="openPicker(b.id)"><app-icon name="plus" [size]="15" /> Add product</button>
+              <div class="field-row">
+                <div class="field">
+                  <label>Layout</label>
+                  <div class="seg">
+                    <button type="button" [class.on]="b.columns !== 1" (click)="patch(b.id, { columns: 2 })">2 per row</button>
+                    <button type="button" [class.on]="b.columns === 1" (click)="patch(b.id, { columns: 1 })">1 per row</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label [attr.for]="'pl-' + b.id">Button label</label>
+                  <input [id]="'pl-' + b.id" type="text" maxlength="60" [value]="b.label || ''" (input)="set(b.id, 'label', $event)" />
+                </div>
+              </div>
+            }
+            @default {
+              <p class="hint">{{ hints[b.type] || '' }}</p>
+            }
+          }
+
+          @if (variables().length) {
+            <div class="field">
+              <label [attr.for]="'if-' + b.id">Show this block</label>
+              <select [id]="'if-' + b.id" (change)="setShowIf(b.id, $event)">
+                <option value="" [selected]="!b.showIf">Always</option>
+                @for (v of variables(); track v) {
+                  <option [value]="v" [selected]="b.showIf === v">Only when “{{ varLabel(v) }}” has a value</option>
+                }
+              </select>
+            </div>
+          }
+          <button type="button" class="btn btn-ghost btn-sm only-phone" (click)="duplicate(i)"><app-icon name="copy" [size]="15" /> Duplicate block</button>
+        </div>
+      }
+    </div>
+  } @empty {
+    <div class="list-empty">No blocks yet. Add one below.</div>
+  }
+</div>
+
+@if (!readonly()) {
+  <button type="button" class="btn btn-block add-btn" (click)="adding.set(true)"><app-icon name="plus" [size]="16" /> Add block</button>
+}
+
+@if (adding()) {
+  <kf-sheet title="Add a block" [subtitle]="open() ? 'It goes below the open block.' : 'It goes at the end.'" (closed)="adding.set(false)">
+    <div class="type-grid">
+      @for (t of types(); track t.type) {
+        <button type="button" class="type-btn" (click)="add(t.type)">
+          <strong>{{ t.label }}</strong>
+          @if (hints[t.type]; as h) { <span class="tiny muted">{{ h }}</span> }
+        </button>
+      }
+    </div>
+  </kf-sheet>
+}
+
+@if (picking()) {
+  <kf-sheet title="Add a product" subtitle="Image, name, price and link come from the shop." size="wide" (closed)="picking.set(null)">
+    <div class="search mb">
+      <app-icon name="search" [size]="16" />
+      <input type="search" placeholder="Search products…" aria-label="Search products" [value]="pickQuery()" (input)="pickQuery.set($any($event.target).value)" />
+    </div>
+    <div class="list">
+      @for (p of pickList(); track p.id) {
+        <button type="button" class="list-item" (click)="addProduct(p)">
+          @if (p.imageUrl) { <img class="thumb" [src]="p.imageUrl" alt="" width="44" height="44" loading="lazy" decoding="async" /> }
+          @else { <span class="thumb ph"></span> }
+          <div class="li-main">
+            <span class="li-title">{{ p.name }}</span>
+            <span class="li-sub">{{ p.inspiredBy || p.category || '' }}</span>
+          </div>
+          <div class="li-end"><span class="num">{{ productPrice(p) }}</span></div>
+        </button>
+      } @empty {
+        <div class="list-empty">No products match.</div>
+      }
+    </div>
+  </kf-sheet>
+}

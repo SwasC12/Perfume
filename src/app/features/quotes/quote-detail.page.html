@@ -6,7 +6,7 @@
         <span class="mono">{{ q.number }}</span>
         <span [class]="pill(status()!)" [attr.data-status]="attr(status()!)">{{ statusLabel[status()!] }}</span>
       </h1>
-      <p class="page-sub">{{ q.customer?.name || (q.customer?.phone ? pretty(q.customer!.phone) : 'No customer') }} · {{ q.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}{{ expiry() ? ' · ' + expiry() : '' }}</p>
+      <p class="page-sub">{{ q.customer?.name || (q.customer?.phone ? pretty(q.customer!.phone) : 'No customer') }} · {{ q.total | money }}{{ expiry() ? ' · ' + expiry() : '' }}</p>
     </div>
     <div class="page-actions">
       @if (editable()) {
@@ -34,12 +34,12 @@
             <div class="q-line">
               <div class="li-main">
                 <span class="bold ellipsis">{{ i.name }}</span>
-                <span class="tiny muted">{{ i.size ? i.size + ' · ' : '' }}{{ i.qty }} × {{ i.price | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span>
-                @if (i.discount) { <span class="q-save">−{{ i.discount | currency:'ZAR':'symbol-narrow':'1.0-2' }} · {{ q.promotion?.name }}</span> }
+                <span class="tiny muted">{{ i.size ? i.size + ' · ' : '' }}{{ i.qty }} × {{ i.price | money }}</span>
+                @if (i.discount) { <span class="q-save">−{{ i.discount | money }} · {{ q.promotion?.name }}</span> }
               </div>
               <span class="q-amt num">
-                @if (i.discount) { <s class="faint">{{ i.price * i.qty | currency:'ZAR':'symbol-narrow':'1.0-2' }}</s> }
-                {{ lineTotal(i.price, i.qty, i.discount) | currency:'ZAR':'symbol-narrow':'1.0-2' }}
+                @if (i.discount) { <s class="faint">{{ i.price * i.qty | money }}</s> }
+                {{ lineTotal(i.price, i.qty, i.discount) | money }}
               </span>
             </div>
           }
@@ -54,14 +54,14 @@
           }
         </div>
         <div class="totals" style="margin-top:10px">
-          <div><span class="muted">Subtotal</span><span class="num">{{ q.subtotal | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+          <div><span class="muted">Subtotal</span><span class="num">{{ q.subtotal | money }}</span></div>
           @if (q.promotion; as p) {
-            <div class="text-ok"><span class="ellipsis">{{ p.name }}{{ p.code && p.code !== p.name ? ' (' + p.code + ')' : '' }}</span><span class="num">{{ p.amount ? '−' + (p.amount | currency:'ZAR':'symbol-narrow':'1.0-2') : p.deliveryWaived ? 'Free delivery' : 'Free gift' }}</span></div>
+            <div class="text-ok"><span class="ellipsis">{{ p.name }}{{ p.code && p.code !== p.name ? ' (' + p.code + ')' : '' }}</span><span class="num">{{ p.amount ? '−' + (p.amount | money ) : p.deliveryWaived ? 'Free delivery' : 'Free gift' }}</span></div>
           }
           @if (q.deliveryMethod === 'delivery') {
-            <div><span class="muted">Delivery</span><span class="num">{{ chargedFee() ? (chargedFee() | currency:'ZAR':'symbol-narrow':'1.0-2') : 'Free' }}</span></div>
+            <div><span class="muted">Delivery</span><span class="num">{{ chargedFee() ? (chargedFee() | money ) : 'Free' }}</span></div>
           }
-          <div class="grand"><span>Total</span><span class="num">{{ q.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</span></div>
+          <div class="grand"><span>Total</span><span class="num">{{ q.total | money }}</span></div>
         </div>
       </section>
       @if (q.notes) {
@@ -114,7 +114,7 @@
   <kf-sheet [title]="q.number" subtitle="Quote actions" (closed)="moreOpen.set(false)">
     <div class="more-list">
       @if (q.status !== 'cancelled' && q.status !== 'converted') {
-        <button class="list-item" (click)="openSend()"><app-icon name="whatsapp" [size]="18" /><span class="li-main"><span class="li-title">Send / print quotation</span></span></button>
+        <button class="list-item" (click)="openSend()"><app-icon name="whatsapp" [size]="18" /><span class="li-main"><span class="li-title">Send or print quote</span></span></button>
       }
       @if (q.status === 'draft' || q.status === 'sent' || (q.status === 'accepted' && status() === 'expired')) {
         <button class="list-item" (click)="markAccepted()"><app-icon name="check" [size]="18" /><span class="li-main"><span class="li-title">Mark accepted</span></span></button>
@@ -142,7 +142,7 @@
     <div class="stack">
       <div class="pay-total">
         <span class="muted small">Amount</span>
-        <strong class="num">{{ q.total | currency:'ZAR':'symbol-narrow':'1.0-2' }}</strong>
+        <strong class="num">{{ q.total | money }}</strong>
       </div>
       <div class="pay-method" role="radiogroup" aria-label="Payment method">
         <button type="button" role="radio" [attr.aria-checked]="payMethod() === 'cash'" [class.on]="payMethod() === 'cash'" (click)="payMethod.set('cash')"><app-icon name="wallet" [size]="20" /> Cash</button>
@@ -161,9 +161,9 @@
 
 <!-- Quotation document -->
 @if (docOpen()) {
-  <kf-sheet size="full" title="Quotation" [subtitle]="q.number + (q.customer?.phone ? ' · ' + pretty(q.customer!.phone) : '')" (closed)="docOpen.set(false)">
+  <kf-sheet size="full" title="Quote" [subtitle]="q.number + (q.customer?.phone ? ' · ' + pretty(q.customer!.phone) : '')" (closed)="docOpen.set(false)">
     <div class="doc-preview">
-      @if (docPreview(); as html) { <div [innerHTML]="html"></div> } @else { <kf-loader label="Preparing quotation…" /> }
+      @if (docPreview(); as html) { <div [innerHTML]="html"></div> } @else { <kf-loader label="Preparing quote…" /> }
     </div>
     <ng-container sheet-actions>
       @if (q.customer?.phone) {
@@ -179,6 +179,7 @@
 } @else {
   <div class="page">
     <div class="empty">
+      <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
       <h3>Quote not found</h3>
       <p>It may have been deleted.</p>
       <a class="btn" routerLink="/quotes">Back to quotes</a>
