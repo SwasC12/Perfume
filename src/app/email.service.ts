@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { getAuthInstance } from './firebase';
 import { Order, OrderStatus } from './models';
 
-// The email endpoint lives on the shop's Cloudflare Worker (has the Resend key).
+// The email endpoint lives on the shop's Cloudflare Worker (sends through Amazon SES).
 // Admin actions are authorised with the signed-in Firebase ID token; the Worker
 // checks that its UID matches ADMIN_UID. No shared secret ships in this app.
 const ENDPOINT = 'https://kauafragrances.co.za/api/send-email';

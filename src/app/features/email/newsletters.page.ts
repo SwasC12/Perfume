@@ -59,8 +59,9 @@ export const NL_STATUS: Record<NewsletterStatus, { label: string; cls: string }>
             <span class="li-title"><span class="ellipsis">{{ n.subject || 'Untitled' }}</span> <span [class]="status[n.status].cls">{{ status[n.status].label }}</span></span>
             <span class="li-sub">
               @switch (n.status) {
-                @case ('sent') { Sent {{ n.sentAt | date: 'd MMM y, HH:mm' }} · {{ n.stats?.sent ?? n.recipients ?? 0 }} delivered to Resend{{ n.stats?.failed ? ' · ' + n.stats!.failed + ' failed' : '' }} }
+                @case ('sent') { Sent {{ n.sentAt | date: 'd MMM y, HH:mm' }} · {{ n.stats?.sent ?? n.recipients ?? 0 }} handed to Amazon SES{{ n.stats?.failed ? ' · ' + n.stats!.failed + ' failed' : '' }} }
                 @case ('scheduled') { Goes out {{ n.scheduledAt | date: 'd MMM y, HH:mm' }} }
+                @case ('sending') { Sending… {{ (n.stats?.sent ?? 0) + (n.stats?.failed ?? 0) }} of {{ n.recipients ?? 0 }} }
                 @default { Edited {{ n.updatedAt | date: 'd MMM, HH:mm' }} · {{ n.blocks.length }} block{{ n.blocks.length === 1 ? '' : 's' }} }
               }
             </span>

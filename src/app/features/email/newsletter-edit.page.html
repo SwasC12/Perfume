@@ -22,7 +22,7 @@
       <p class="page-sub">
         @switch (nl()!.status) {
           @case ('sent') { Sent {{ nl()!.sentAt | date: 'd MMM y, HH:mm' }} }
-          @case ('sending') { Sending now… }
+          @case ('sending') { {{ progressText() }} }
           @case ('scheduled') { Goes out {{ nl()!.scheduledAt | date: 'EEE d MMM, HH:mm' }} (within 10 minutes) }
           @default { {{ subscriberCount() }} subscriber{{ subscriberCount() === 1 ? '' : 's' }} will get it }
         }
@@ -44,7 +44,12 @@
         <div class="card stat"><span class="stat-label">Failed</span><span class="stat-value num" [class.text-danger]="!!nl()!.stats?.failed">{{ nl()!.stats?.failed ?? 0 }}</span></div>
       </div>
       @for (e of nl()!.sendErrors || []; track $index) { <p class="tiny text-danger mono">{{ e }}</p> }
-      @if (nl()!.status === 'sent') { <p class="tiny muted">Sent means handed to Resend for delivery. Opens and clicks are in the Resend dashboard.</p> }
+      @if (nl()!.status === 'sending') {
+        <p class="small">{{ progressText() }}</p>
+        @if (nl()!.sendNote) { <div class="notice warn">{{ nl()!.sendNote }}</div> }
+      }
+      @if (nl()!.status === 'sent') { <p class="tiny muted">Sent means handed to Amazon SES for delivery. Bounces and complaints are in the SES console.</p> }
+      @if (nl()!.status === 'draft' && nl()!.sendNote) { <div class="notice warn">{{ nl()!.sendNote }}</div> }
     </section>
   }
 
@@ -55,7 +60,9 @@
 
   <div class="ed">
     <div class="pane" [class.on]="tab() === 'edit'">
-      @if (locked()) {
+      @if (nl()!.status === 'sending') {
+        <div class="notice">This newsletter is being sent, so it can't be changed. Duplicate it to send a new version.</div>
+      } @else if (locked()) {
         <div class="notice">This newsletter has been sent, so it can't be changed. Duplicate it to send a new version.</div>
       } @else if (nl()!.status === 'scheduled') {
         <div class="notice">Scheduled. Changes you save are what goes out. <button type="button" class="btn btn-ghost btn-sm" (click)="unschedule()">Cancel schedule</button></div>

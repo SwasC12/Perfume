@@ -46,6 +46,19 @@ export class NewsletterEditPage {
   readonly locked = computed(() => this.nl()?.status === 'sent' || this.nl()?.status === 'sending');
   readonly subscriberCount = computed(() => this.data.subscribers().length);
 
+  /** "Sending… 40 of 230 — the rest go out automatically over the next ~50 minutes" (live from the doc). */
+  readonly progressText = computed(() => {
+    const n = this.nl();
+    if (!n || n.status !== 'sending') return '';
+    const done = (n.stats?.sent ?? 0) + (n.stats?.failed ?? 0);
+    const total = n.recipients ?? 0;
+    const left = Math.max(0, total - done);
+    const perRun = n.perRun || 40;
+    const mins = Math.ceil(left / perRun) * 10;
+    const when = mins <= 10 ? 'within the next 10 minutes' : 'over the next ~' + (mins < 120 ? mins + ' minutes' : Math.round(mins / 60) + ' hours');
+    return 'Sending… ' + done + ' of ' + total + (left > 0 ? ' — the rest go out automatically ' + when : '') + '.';
+  });
+
   readonly subject = signal('');
   readonly preheader = signal('');
   readonly blocks = signal<EmailBlock[]>([]);
@@ -147,7 +160,9 @@ export class NewsletterEditPage {
     this.sending.set(true);
     const r = await this.data.sendNewsletter(id);
     this.sending.set(false);
-    if (r.ok) {
+    if (r.ok && r.status === 'sending') {
+      this.ui.toast('Sending… ' + (r.sent ?? 0) + ' of ' + (r.total ?? n) + ' — the rest go out automatically.', 'ok');
+    } else if (r.ok) {
       const s = r.stats;
       this.ui.toast('Sent to ' + (s?.sent ?? r.recipients ?? n) + (s?.failed ? ' · ' + s.failed + ' failed' : ''), s?.failed ? 'info' : 'ok');
     } else {

@@ -5,7 +5,7 @@ import { UiService } from '../../core/ui.service';
 import { IconComponent } from '../../icon.component';
 import { SheetComponent } from '../../shared/sheet.component';
 import { LoaderComponent } from '../../shared/loader.component';
-import { EmailDataService } from './email-data.service';
+import { EmailDataService, EmailUsage } from './email-data.service';
 import { EmailPreviewComponent } from './email-preview.component';
 import {
   DEFAULT_BRAND, EmailBrand, SITE_URL, TEMPLATES, defaultTemplate, renderEmail, resolveBrand, sampleVars,
@@ -44,6 +44,19 @@ const COLOURS: { key: BrandKey; label: string }[] = [
   </header>
 
   @if (data.error(); as e) { <div class="notice danger">{{ e }}</div> }
+
+  @if (usage(); as u) {
+    <section class="card card-pad usage" aria-label="Email usage">
+      <p class="small"><strong>Emails sent:</strong> today <span class="num">{{ u.today }}/{{ u.dailyLimit }}</span> · this month <span class="num">{{ u.month }}/{{ u.monthlyLimit }}</span>
+        <span class="muted">(≈ {{ cost(u.month) }} estimate)</span></p>
+      <p class="tiny muted">Amazon SES, about US$0.10 per 1,000 emails. Sending stops by itself at these limits.</p>
+      @if (recentBlock(u); as b) {
+        <div class="notice danger">Email was blocked {{ b.at | date: 'd MMM, HH:mm' }}: {{ b.reason }}</div>
+      }
+    </section>
+  } @else if (usageError()) {
+    <p class="tiny muted">Couldn’t load email usage from the shop server.</p>
+  }
 
   <a class="card card-pad nl-card" routerLink="/emails/newsletters">
     <div>
@@ -130,6 +143,8 @@ const COLOURS: { key: BrandKey; label: string }[] = [
   styles: [`
     .nl-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: inherit; text-decoration: none; margin-bottom: 8px; }
     .nl-card p { margin-top: 2px; }
+    .usage { margin-bottom: 8px; display: grid; gap: 4px; }
+    .usage .notice { margin-top: 6px; }
     .grp { margin: 18px 0 8px; }
     .li-title .pill { margin-left: 6px; }
     .brand-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
@@ -148,6 +163,8 @@ export class EmailsPage {
   readonly brandOpen = signal(false);
   readonly savingBrand = signal(false);
   readonly brand = signal<EmailBrand>({ ...DEFAULT_BRAND });
+  readonly usage = signal<EmailUsage | null>(null);
+  readonly usageError = signal(false);
 
   readonly groups = computed(() => {
     const saved = this.data.templates();
@@ -164,6 +181,25 @@ export class EmailsPage {
 
   constructor() {
     this.data.start();
+    void this.loadUsage();
+  }
+
+  async loadUsage(): Promise<void> {
+    const u = await this.data.usage();
+    this.usage.set(u);
+    this.usageError.set(!u);
+  }
+
+  /** Rough SES cost: US$0.10 per 1,000 emails at ~R18 per US$. */
+  cost(emails: number): string {
+    const r = (emails / 1000) * 0.1 * 18;
+    return 'R' + (r < 10 ? r.toFixed(2) : Math.round(r).toString());
+  }
+
+  /** The last block, when it happened in the past 7 days. */
+  recentBlock(u: EmailUsage): EmailUsage['lastBlocked'] {
+    const b = u.lastBlocked;
+    return b && b.at > Date.now() - 7 * 24 * 3600 * 1000 ? b : null;
   }
 
   defaults(): EmailBrand {

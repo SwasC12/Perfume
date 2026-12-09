@@ -7,7 +7,7 @@ import { ShopAdminService } from '../../shop-admin.service';
 import { CustomerProfile } from '../../models';
 import { EmailBlock, EmailBrand, EmailTemplate, Vars, normalizeBrand, normalizeTemplate } from './render';
 
-/** The shop Worker (has the Resend key). Admin calls carry the Firebase ID token. */
+/** The shop Worker (sends through Amazon SES). Admin calls carry the Firebase ID token. */
 const API = 'https://kauafragrances.co.za/api';
 
 export type NewsletterStatus = 'draft' | 'scheduled' | 'sending' | 'sent';
@@ -21,13 +21,28 @@ export interface Newsletter {
   scheduledAt?: number | null;
   sentAt?: number | null;
   recipients?: number;
-  stats?: { sent: number; failed: number; batches: number };
+  stats?: { sent: number; failed: number; batches?: number };
   sendErrors?: string[];
+  /** While sending: last subscriber uid handled, lease end (ms), note (e.g. paused by a limit), emails per run. */
+  sendCursor?: string | null;
+  sendLeaseUntil?: number;
+  sendNote?: string;
+  perRun?: number;
   createdAt: number;
   updatedAt: number;
 }
 
-export interface SendResult { ok: boolean; error?: string; recipients?: number; stats?: { sent: number; failed: number } }
+export interface SendResult {
+  ok: boolean; error?: string; recipients?: number; stats?: { sent: number; failed: number };
+  /** Newsletter: 'sending' while the cron sends the rest, 'sent' when done. */
+  status?: NewsletterStatus; sent?: number; total?: number;
+}
+
+/** GET /api/email/usage — emails counted by the Worker's spend guard (SAST day / month). */
+export interface EmailUsage {
+  today: number; month: number; dailyLimit: number; monthlyLimit: number;
+  lastBlocked: { at: number; reason: string; kind: string } | null;
+}
 
 /** Firestore rejects `undefined` values: drop them. */
 function clean<T>(v: T): T {
@@ -189,5 +204,21 @@ export class EmailDataService {
 
   sendNewsletter(id: string): Promise<SendResult> {
     return this.post('/newsletter/send', { newsletterId: id });
+  }
+
+  /** Emails sent today / this month and the limits. Null when the Worker can't be reached. */
+  async usage(): Promise<EmailUsage | null> {
+    const headers: Record<string, string> = {};
+    try {
+      const user = getAuthInstance().currentUser;
+      if (user) headers['Authorization'] = 'Bearer ' + (await user.getIdToken());
+    } catch { /* the Worker will refuse */ }
+    try {
+      const res = await fetch(API + '/email/usage', { headers });
+      if (!res.ok) return null;
+      return (await res.json()) as EmailUsage;
+    } catch {
+      return null;
+    }
   }
 }
