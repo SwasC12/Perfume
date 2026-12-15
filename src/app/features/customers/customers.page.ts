@@ -10,6 +10,11 @@ import { LottieComponent } from '../../shared/lottie.component';
 import { SelectRowDirective, SelectionModel, plural } from '../../shared/selection';
 import { SelectionBarComponent } from '../../shared/selection-bar.component';
 import { UiService } from '../../core/ui.service';
+import { getAuthInstance } from '../../firebase';
+
+/** The shop Worker. Admin endpoints check the Firebase ID token against ADMIN_UID. */
+const SHOP_API = 'https://kauafragrances.co.za/api';
+interface UnverifiedUser { uid: string; email: string; name: string; createdAt: number; lastLoginAt: number; }
 
 type CustomerRow = CustomerProfile & { orders: number; spent: number };
 type Sort = 'spent' | 'orders' | 'name';
@@ -26,6 +31,38 @@ type Sort = 'spent' | 'orders' | 'name';
       <p class="page-sub">{{ stats().length }} registered · {{ buyers() }} with orders</p>
     </div>
   </header>
+
+  <!-- Accounts that signed up but never verified their email -->
+  @if (unverified().length) {
+    <section class="card unverified">
+      <div class="unv-head">
+        <div>
+          <h3 class="section-title">Unverified sign-ups ({{ unverified().length }})</h3>
+          <p class="tiny muted">These people created an account but never confirmed their email, so they can't check out.</p>
+        </div>
+        @if (unverified().length > 1) {
+          <button type="button" class="btn btn-primary" [disabled]="unvBusy()" (click)="verifyAll()">Verify all + send apology</button>
+        }
+      </div>
+      <div class="list">
+        @for (u of unverified(); track u.uid) {
+          <div class="list-item">
+            <span class="avatar">{{ ini(u.name || u.email) }}</span>
+            <div class="li-main">
+              <span class="li-title">{{ u.name || 'No name' }}</span>
+              <span class="li-sub">{{ u.email }} · signed up {{ date(u.createdAt) }}</span>
+            </div>
+            <div class="li-end">
+              <button type="button" class="btn btn-sm btn-primary" [disabled]="unvBusy()" (click)="verify(u, true)">Verify + apologise</button>
+              <button type="button" class="btn btn-sm" [disabled]="unvBusy()" (click)="verify(u, false)">Verify only</button>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+  } @else if (unvError()) {
+    <p class="tiny muted">{{ unvError() }} <button type="button" class="btn btn-sm" (click)="loadUnverified()">Retry</button></p>
+  }
 
   @if (stats().length === 0) {
     <div class="card">
@@ -120,6 +157,7 @@ type Sort = 'spent' | 'orders' | 'name';
   }
 </div>
   `,
+  styles: [`.unverified{padding:16px;margin-bottom:16px;border-left:4px solid var(--warn,#D98E1F)}.unv-head{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}.unverified .li-end{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}`],
 })
 export class CustomersPage {
   readonly shop = inject(ShopAdminService);
@@ -166,6 +204,57 @@ export class CustomersPage {
     const uid = this.selectedUid();
     return uid ? this.shop.orders().filter((o) => o.uid === uid) : [];
   });
+
+  // ---------------- Unverified sign-ups (shop Worker, admin token) ----------------
+  readonly unverified = signal<UnverifiedUser[]>([]);
+  readonly unvBusy = signal(false);
+  readonly unvError = signal<string | null>(null);
+
+  constructor() { void this.loadUnverified(); }
+
+  private async adminFetch(path: string, init?: RequestInit): Promise<any> {
+    const user = (await getAuthInstance()).currentUser;
+    if (!user) throw new Error('Sign in again');
+    const res = await fetch(SHOP_API + path, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await user.getIdToken()) },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error || 'Request failed (' + res.status + ')');
+    return data;
+  }
+
+  async loadUnverified(): Promise<void> {
+    this.unvError.set(null);
+    try {
+      const data = await this.adminFetch('/admin/unverified-users');
+      this.unverified.set(Array.isArray(data.users) ? data.users : []);
+    } catch (e: any) {
+      this.unvError.set('Could not check for unverified sign-ups: ' + (e?.message || 'error'));
+    }
+  }
+
+  async verify(u: UnverifiedUser, notify: boolean): Promise<boolean> {
+    this.unvBusy.set(true);
+    try {
+      const r = await this.adminFetch('/admin/verify-user', { method: 'POST', body: JSON.stringify({ uid: u.uid, notify }) });
+      this.unverified.update((list) => list.filter((x) => x.uid !== u.uid));
+      if (r.error) this.ui.toast(r.error, 'err');
+      else this.ui.toast(u.email + (r.emailed ? ' verified, apology sent' : ' verified'), 'ok');
+      return true;
+    } catch (e: any) {
+      this.ui.toast('Could not verify ' + u.email + ': ' + (e?.message || 'error'), 'err');
+      return false;
+    } finally {
+      this.unvBusy.set(false);
+    }
+  }
+
+  async verifyAll(): Promise<void> {
+    let done = 0;
+    for (const u of [...this.unverified()]) if (await this.verify(u, true)) done++;
+    this.ui.toast(plural(done, 'account') + ' verified and emailed', 'ok');
+  }
 
   onSearch(v: string): void { this.search.set(v); this.limit.set(100); }
 
