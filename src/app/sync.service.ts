@@ -14,6 +14,8 @@ import { WishlistService } from './wishlist.service';
 import { Oil, RumiProduct, WishlistItem } from './models';
 
 const CODE_KEY = 'perfume.synccode.v1';
+/** Codes shorter than this are guessable, and the Firestore rules refuse them. Old short codes are upgraded on connect. */
+export const MIN_CODE_LENGTH = 16;
 
 type SyncStatus = 'off' | 'connecting' | 'synced' | 'error';
 
@@ -45,6 +47,8 @@ export class SyncService {
   readonly configured = isFirebaseConfigured();
   readonly code = signal<string | null>(localStorage.getItem(CODE_KEY));
   readonly status = signal<SyncStatus>('off');
+  /** Set when an old, short code was swapped for a strong one: the page tells the owner to re-enter it on other devices. */
+  readonly upgraded = signal<string | null>(null);
 
   private db = this.configured ? getDb() : undefined;
   private unsub?: Unsubscribe;
@@ -73,8 +77,19 @@ export class SyncService {
   }
 
   async connect(rawCode: string): Promise<void> {
-    const code = rawCode.trim().toLowerCase();
+    let code = rawCode.trim().toLowerCase();
     if (!this.db || !code) return;
+
+    // Short codes can be guessed, so they are retired: copy the data across to a new strong code.
+    let legacySeed: WorkspaceDoc | null = null;
+    if (code.length < MIN_CODE_LENGTH) {
+      try {
+        const old = await getDoc(doc(this.db, 'workspaces', code));
+        legacySeed = (old.exists() ? old.data() : null) as WorkspaceDoc | null;
+      } catch { /* the rules may already refuse short codes: start from this device's data */ }
+      code = this.generateCode();
+      this.upgraded.set(code);
+    }
 
     this.teardown();
     this.code.set(code);
@@ -84,7 +99,7 @@ export class SyncService {
 
     try {
       const snap = await getDoc(this.docRef);
-      const remote = (snap.exists() ? snap.data() : null) as WorkspaceDoc | null;
+      const remote = ((snap.exists() ? snap.data() : null) ?? legacySeed) as WorkspaceDoc | null;
 
       // First connect: merge whatever is local with whatever is in the cloud so
       // nothing is lost, then that merged set becomes the shared truth.
@@ -115,15 +130,17 @@ export class SyncService {
   disconnect(): void {
     this.teardown();
     this.code.set(null);
+    this.upgraded.set(null);
     localStorage.removeItem(CODE_KEY);
     this.status.set('off');
   }
 
   generateCode(): string {
-    const chars = 'abcdefghijkmnpqrstuvwxyz23456789'; // no ambiguous chars
-    const pick = (n: number) =>
-      Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-    return `${pick(4)}-${pick(4)}`;
+    // 20 characters from a 32-letter alphabet = 100 bits, drawn from the browser's secure random source.
+    const chars = 'abcdefghijkmnpqrstuvwxyz23456789'; // no ambiguous chars; 32 divides 256 so there is no modulo bias
+    const bytes = crypto.getRandomValues(new Uint8Array(20));
+    const letters = Array.from(bytes, (b) => chars[b % chars.length]);
+    return [0, 4, 8, 12, 16].map((i) => letters.slice(i, i + 4).join('')).join('-');
   }
 
   // ---------- internals ----------

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { SyncService } from '../../sync.service';
 import { OilsService } from '../../oils.service';
@@ -41,6 +41,9 @@ import { agoLabel } from './personal-util';
             <dt>Rumi catalogue updated</dt>
             <dd>{{ rumiAgo() }}</dd>
           </dl>
+          @if (svc.upgraded()) {
+            <div class="notice">Your sync code was upgraded to a longer, safer one: <span class="mono">{{ svc.upgraded() }}</span>. Enter this new code on your other devices (the old one stops working).</div>
+          }
           @if (svc.status() === 'error') {
             <div class="notice danger">Couldn't reach the cloud. Check your connection and tap Reconnect.</div>
           }
@@ -51,7 +54,7 @@ import { agoLabel } from './personal-util';
             <div class="field">
               <label for="sync-code">Sync code</label>
               <div class="row nowrap">
-                <input id="sync-code" type="text" name="synccode" [(ngModel)]="codeInput" placeholder="e.g. musk-vault"
+                <input id="sync-code" type="text" name="synccode" [(ngModel)]="codeInput" placeholder="Tap the shuffle button for a safe code"
                        autocomplete="off" autocapitalize="off" spellcheck="false" />
                 <button type="button" class="btn btn-icon" (click)="generate()" title="Generate a code" aria-label="Generate a code">
                   <app-icon name="shuffle" [size]="18" />
@@ -60,7 +63,7 @@ import { agoLabel } from './personal-util';
                   <button type="button" class="btn btn-icon" (click)="copy()" title="Copy code" aria-label="Copy code"><app-icon name="copy" [size]="18" /></button>
                 }
               </div>
-              <span class="hint">Enter the same code on every device to share one list. There's no login — anyone with the code sees this data, so keep it private.</span>
+              <span class="hint">Enter the same code on every device to share one list. There's no login — anyone with the code sees this data, so keep it private. Codes are 20 characters long on purpose; short codes are not accepted.</span>
             </div>
             <div class="row between">
               @if (svc.code()) {
@@ -85,6 +88,8 @@ export class SyncPage {
   private ui = inject(UiService);
 
   codeInput = this.svc.code() ?? '';
+  // an old short code is swapped for a strong one at app start: show the new code in the box
+  private readonly followUpgrade = effect(() => { const u = this.svc.upgraded(); if (u) this.codeInput = u; });
 
   readonly statusLabel = computed(() => {
     switch (this.svc.status()) {
@@ -100,11 +105,8 @@ export class SyncPage {
   async connect(): Promise<void> {
     const code = this.codeInput.trim();
     if (!code) return;
-    if (code.length < 6) {
-      this.ui.toast('Use a code of at least 6 characters', 'err');
-      return;
-    }
     await this.svc.connect(code);
+    if (this.svc.upgraded()) this.codeInput = this.svc.code() ?? this.codeInput;
     this.ui.toast(
       this.svc.status() === 'synced' ? 'Syncing across devices' : 'Sync failed',
       this.svc.status() === 'synced' ? 'ok' : 'err',

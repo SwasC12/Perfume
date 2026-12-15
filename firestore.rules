@@ -10,12 +10,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Personal Oil Tracker sync — no login; knowing the 6+ char code grants access.
+    // Personal Oil Tracker sync — no login; knowing the code (16+ chars, the app
+    // generates 20 from a secure random source) grants read/write. Delete is admin-only.
     // Writes may only carry the sync fields, so the collection can't be used as
-    // free general-purpose storage. Pick a long, random code (12+ chars).
+    // free general-purpose storage.
     match /workspaces/{code} {
-      function validCode() { return code.size() >= 6 && code.size() <= 128; }
-      allow get, delete: if validCode();
+      function validCode() { return code.size() >= 16 && code.size() <= 128; }
+      allow get: if validCode();
+      // The app never deletes a workspace, so nobody but the admin can wipe one.
+      allow delete: if isAdmin();
       allow create, update: if validCode()
         && request.resource.data.keys().hasOnly(['oils', 'rumi', 'wishlist', 'updatedAt']);
       allow list: if false;
