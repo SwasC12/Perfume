@@ -11,6 +11,10 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": true
   },
+  // Shared login throttle for POST /__login (used by edgeLimited() in worker/admin.js): 6 tries a minute per IP.
+  "ratelimits": [
+    { "name": "LOGIN_LIMITER", "namespace_id": "2001", "simple": { "limit": 6, "period": 60 } }
+  ],
   "routes": [
     { "pattern": "admin.kauafragrances.co.za", "custom_domain": true }
   ]

@@ -74,6 +74,9 @@ service cloud.firestore {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
       allow delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
       allow create, update: if isAdmin() || (request.auth != null && request.auth.uid == uid
+        // The profile email must be the account's own, so nobody can park someone else's
+        // address on their profile and have the newsletter sent to it.
+        && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email)
         && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'billing', 'delivery', 'updatedAt', 'newsletter', 'newsletterAt'])
         && (!('newsletter' in request.resource.data) || request.resource.data.newsletter is bool)
         && (!('newsletterAt' in request.resource.data) || request.resource.data.newsletterAt is number)
@@ -128,7 +131,12 @@ service cloud.firestore {
 
     // "Notify me when back in stock" requests — anyone can create; only admin reads/manages.
     match /restockRequests/{id} {
+      // The document id is product + email, so asking twice is refused instead of piling up copies
+      // that would each trigger an email to the same person.
       allow create: if request.resource.data.notified == false
+        && request.resource.data.productId is string
+        && request.resource.data.email is string
+        && id == request.resource.data.productId + '__' + request.resource.data.email.lower()
         && request.resource.data.email is string
         && request.resource.data.email.size() < 200
         && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')

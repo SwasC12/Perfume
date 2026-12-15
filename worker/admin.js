@@ -108,8 +108,8 @@ function cookieFrom(request) {
   return '';
 }
 
-// Best-effort only: this map is per isolate. Add a Cloudflare WAF rate-limiting
-// rule on POST /__login for a real limit.
+// In-memory limit: per Worker instance only, so on its own it is best-effort.
+// The shared limit that covers every instance is edgeLimited() below.
 const attempts = new Map();
 function tooMany(ip) {
   const now = Date.now();
@@ -119,6 +119,15 @@ function tooMany(ip) {
   attempts.set(ip, hits);
   if (attempts.size > 2000) attempts.clear();
   return false;
+}
+
+/** Cloudflare Rate Limiting binding (wrangler.jsonc -> ratelimits): one shared counter per IP across all instances. Fails open if the binding is missing. */
+async function edgeLimited(env, ip) {
+  if (!env.LOGIN_LIMITER || typeof env.LOGIN_LIMITER.limit !== 'function') return false;
+  try {
+    const r = await env.LOGIN_LIMITER.limit({ key: 'login:' + ip });
+    return !!r && r.success === false;
+  } catch { return false; }
 }
 
 function page(error) {
@@ -200,7 +209,7 @@ async function handle(request, env) {
 
   if (url.pathname === '/__login' && request.method === 'POST') {
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-    if (tooMany(ip)) return htmlResponse(page('slow'), 429);
+    if (tooMany(ip) || (await edgeLimited(env, ip))) return htmlResponse(page('slow'), 429);
     let password = '';
     try {
       const form = await request.formData();
