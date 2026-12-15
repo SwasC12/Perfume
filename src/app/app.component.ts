@@ -19,6 +19,7 @@ import { PosQueueService } from './features/pos/pos-queue.service';
 import { PromotionsService } from './promotions/promotions.service';
 import { SoundManager } from './sound/sound-manager';
 import { initNotifications } from './notifications';
+import { APP_LABEL } from './version';
 import { registerPush } from './push';
 import { setPlaceholderOverrides } from './product-image';
 
@@ -31,6 +32,7 @@ import { setPlaceholderOverrides } from './product-image';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent {
+  readonly appLabel = APP_LABEL;
   readonly auth = inject(AuthService);
   readonly shop = inject(ShopAdminService);
   readonly oils = inject(OilsService);

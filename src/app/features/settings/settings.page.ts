@@ -7,6 +7,7 @@ import { StoreSettings } from '../../models';
 import { BEEP_TONES, Cue, SoundManager, SoundPrefs } from '../../sound/sound-manager';
 import { isNative } from '../../notifications';
 import { LoaderComponent } from '../../shared/loader.component';
+import { APP_BUILD, APP_BUILT, APP_COMMIT, APP_VERSION } from '../../version';
 
 /** Fields this screen edits. Everything else on the doc (bank details,
  *  placeholder images…) is kept exactly as it is in Firestore. */
@@ -195,10 +196,29 @@ function defaultSettings(): StoreSettings {
       <p class="tiny muted">Like a handheld scanner: press a volume key while typing in any box and the scanned code is typed in for you.@if (!native) { Volume keys work in the Android app only. }</p>
     </div>
   </section>
+
+  <section class="card">
+    <div class="card-head"><h3>About this app</h3></div>
+    <div class="card-body">
+      <dl class="kv">
+        <dt>Version</dt><dd><strong>v{{ about.version }}</strong> · build {{ about.build }}</dd>
+        <dt>Built</dt><dd>{{ about.built }}</dd>
+        <dt>Code</dt><dd class="mono">{{ about.commit }}</dd>
+        <dt>Running as</dt><dd>{{ native ? 'Android app' : 'Web' }}</dd>
+      </dl>
+      <p class="tiny muted">After an update, the build number here should be higher than before. If it isn't, the old version is still installed.</p>
+    </div>
+  </section>
 </div>
   `,
 })
 export class SettingsPage {
+  readonly about = {
+    version: APP_VERSION,
+    build: APP_BUILD,
+    commit: APP_COMMIT,
+    built: new Date(APP_BUILT).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }),
+  };
   readonly shop = inject(ShopAdminService);
   private ui = inject(UiService);
   private fieldScan = inject(FieldScanService);
