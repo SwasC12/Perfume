@@ -45,6 +45,7 @@
         </label>
         @if (f.heroImageUrl) { <button type="button" class="btn btn-sm btn-ghost" (click)="f.heroImageUrl = ''">Remove</button> }
       </div>
+      <span class="hint size-hint"><b>Size: 2400 × 1000 px</b> (JPG). Shown only when there are no promo banners. It is cropped to fit each screen and darkened behind the title, so use a photo with the subject in the middle and <b>no text in the image</b>.</span>
       <div class="field">
         <label for="sf-himg">Background image URL</label>
         <input id="sf-himg" type="url" [(ngModel)]="f.heroImageUrl" placeholder="https://… (optional)" />
@@ -115,6 +116,7 @@
                 </label>
               </div>
               <input [id]="b.id + '-i'" type="url" [(ngModel)]="b.imageUrl" placeholder="or paste an image link https://…" />
+              <span class="hint size-hint"><b>Size: 2440 × 800 px</b> (3 : 1). Shown whole on computers, never cropped. If you also type a title or button below, the picture is cropped and darkened instead, so then use a photo without text.</span>
             </div>
             <div class="field">
               <label [for]="b.id + '-m'">Phone image <span class="faint">(optional)</span></label>
@@ -133,7 +135,7 @@
                 @if (b.mobileImageUrl) { <button type="button" class="btn btn-sm btn-ghost" (click)="b.mobileImageUrl = ''">Remove</button> }
               </div>
               <input [id]="b.id + '-m'" type="url" [(ngModel)]="b.mobileImageUrl" placeholder="or paste an image link https://…" />
-              <span class="hint">Shown on phones instead of the wide image. Use a portrait or square picture (e.g. 1080×1350) — text inside a wide banner is too small to read on a phone.</span>
+              <span class="hint size-hint"><b>Size: 1080 × 1080 px</b> (square). Shown on phones instead of the wide image, never cropped. Keep text a little away from the edges. Without one, phones crop the sides off the wide image.</span>
             </div>
           </div>
           <div class="field-row">
