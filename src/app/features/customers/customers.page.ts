@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { MoneyPipe } from '../../shared/money.pipe';
 import { RouterLink } from '@angular/router';
 import { ShopAdminService } from '../../shop-admin.service';
@@ -39,6 +39,7 @@ type Sort = 'spent' | 'orders' | 'name';
         <div>
           <h3 class="section-title">Unverified sign-ups ({{ unverified().length }})</h3>
           <p class="tiny muted">These people created an account but never confirmed their email, so they can't check out.</p>
+          <label class="tiny muted unv-pct">Apology discount <input type="number" min="0" max="50" step="5" [value]="apologyPct()" (input)="apologyPct.set(+$any($event.target).value || 0)" aria-label="Apology discount percent" /> % off (0 = no code)</label>
         </div>
         @if (unverified().length > 1) {
           <button type="button" class="btn btn-primary" [disabled]="unvBusy()" (click)="verifyAll()">Verify all + send apology</button>
@@ -157,7 +158,7 @@ type Sort = 'spent' | 'orders' | 'name';
   }
 </div>
   `,
-  styles: [`.unverified{padding:16px;margin-bottom:16px;border-left:4px solid var(--warn,#D98E1F)}.unv-head{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}.unverified .li-end{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}`],
+  styles: [`.unverified{padding:16px;margin-bottom:16px;border-left:4px solid var(--warn,#D98E1F)}.unv-head{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}.unv-pct{display:flex;align-items:center;gap:6px;margin-top:8px}.unv-pct input{width:64px;min-height:34px;padding:0 8px}.unverified .li-end{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}`],
 })
 export class CustomersPage {
   readonly shop = inject(ShopAdminService);
@@ -208,9 +209,22 @@ export class CustomersPage {
   // ---------------- Unverified sign-ups (shop Worker, admin token) ----------------
   readonly unverified = signal<UnverifiedUser[]>([]);
   readonly unvBusy = signal(false);
+  /** % off on the one-time code in the apology email. */
+  readonly apologyPct = signal(15);
   readonly unvError = signal<string | null>(null);
 
-  constructor() { void this.loadUnverified(); }
+  constructor() {
+    void this.loadUnverified();
+    // Profiles created at sign-up used to hold only the newsletter choice: fill in
+    // missing names / emails from the login records once per visit.
+    effect(() => {
+      const missing = this.shop.customers().filter((c) => !String(c.name || "").trim() || !String(c.email || "").trim()).map((c) => c.uid);
+      if (!missing.length || this.backfilled) return;
+      this.backfilled = true;
+      untracked(() => void this.adminFetch("/admin/backfill-profiles", { method: "POST", body: JSON.stringify({ uids: missing }) }).catch(() => { this.backfilled = false; }));
+    });
+  }
+  private backfilled = false;
 
   private async adminFetch(path: string, init?: RequestInit): Promise<any> {
     const user = (await getAuthInstance()).currentUser;
@@ -237,10 +251,10 @@ export class CustomersPage {
   async verify(u: UnverifiedUser, notify: boolean): Promise<boolean> {
     this.unvBusy.set(true);
     try {
-      const r = await this.adminFetch('/admin/verify-user', { method: 'POST', body: JSON.stringify({ uid: u.uid, notify }) });
+      const r = await this.adminFetch('/admin/verify-user', { method: 'POST', body: JSON.stringify({ uid: u.uid, notify, discountPercent: notify ? this.apologyPct() : 0 }) });
       this.unverified.update((list) => list.filter((x) => x.uid !== u.uid));
       if (r.error) this.ui.toast(r.error, 'err');
-      else this.ui.toast(u.email + (r.emailed ? ' verified, apology sent' : ' verified'), 'ok');
+      else this.ui.toast(u.email + (r.emailed ? ' verified, apology sent' + (r.code ? ' with code ' + r.code : '') : ' verified'), 'ok');
       return true;
     } catch (e: any) {
       this.ui.toast('Could not verify ' + u.email + ': ' + (e?.message || 'error'), 'err');
