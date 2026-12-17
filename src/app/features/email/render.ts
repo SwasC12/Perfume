@@ -1,5 +1,5 @@
 // GENERATED COPY — do not edit. Source: kf-publicsite/shared/email/render.ts (npm run sync-email)
-// email-hash: d9e6ee5f9b2bbec2
+// email-hash: 40d50386af73d53d
 /*
  * Kauā email renderer — ONE source of truth for every email the shop sends.
  *
