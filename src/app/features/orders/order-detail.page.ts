@@ -313,7 +313,13 @@ export class OrderDetailPage {
     try {
       const settings = this.shop.settings();
       const blob = await docsToPdf([await renderDoc(o, 'invoice', { settings })]);
-      const r = await sendPdfToCustomer(blob, docFilename('invoice', [o]), o.customer.phone, customerInvoiceMessage(o, settings));
+      const who = o.customer.name || o.customer.phone;
+      const r = await sendPdfToCustomer(blob, docFilename('invoice', [o]), o.customer.phone, customerInvoiceMessage(o, settings),
+        () => this.ui.confirm({
+          title: 'Attach the invoice?',
+          message: 'Send the invoice PDF for ' + o.reference + ' into the WhatsApp chat with ' + who + '?',
+          confirmLabel: 'Attach PDF', cancelLabel: 'Not now',
+        }));
       if (r === 'downloaded') this.ui.toast('Invoice downloaded. Attach it in the WhatsApp chat', 'info');
     } catch (e) {
       console.error(e);

@@ -1,9 +1,11 @@
 import { Capacitor, PluginListenerHandle, registerPlugin } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 
 /** Native helpers implemented in android/.../KfDevicePlugin.java. */
 interface KfDevicePlugin {
   setTriggerEnabled(opts: { enabled: boolean }): Promise<void>;
   shareToWhatsApp(opts: { path: string; phone?: string; text?: string }): Promise<void>;
+  openWhatsAppChat(opts: { phone: string; text?: string }): Promise<void>;
   addListener(event: 'trigger', fn: (e: { key: 'up' | 'down'; action?: 'press' | 'release' }) => void): Promise<PluginListenerHandle>;
 }
 
@@ -55,4 +57,37 @@ export async function whatsappFile(path: string, phone: string, text: string): P
   if (!isAndroidApp()) return false;
   await KfDevice.shareToWhatsApp({ path, phone: waDigits(phone), text });
   return true;
+}
+
+/** Resolves true when the app comes back to the foreground, false after `ms`. */
+function nextResume(ms: number): { promise: Promise<boolean>; cancel: () => void } {
+  let handle: PluginListenerHandle | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let done: (v: boolean) => void = () => {};
+  const promise = new Promise<boolean>((resolve) => {
+    done = (v) => { clearTimeout(timer); void handle?.remove(); resolve(v); };
+    timer = setTimeout(() => done(false), ms);
+    void CapApp.addListener('resume', () => done(true)).then((h) => { handle = h; });
+  });
+  return { promise, cancel: () => done(false) };
+}
+
+/**
+ * Customer not saved as a contact? WhatsApp only drops a shared file straight into chats that already
+ * exist. So: 1) open the chat by number (works for anyone) with the message typed in; 2) when the
+ * admin comes back to the app, `ask` whether to attach the PDF, which then goes into that chat.
+ */
+export async function whatsappChatThenFile(path: string, phone: string, text: string, ask: () => Promise<boolean>): Promise<'whatsapp' | 'cancelled'> {
+  const digits = waDigits(phone);
+  const back = nextResume(15 * 60 * 1000);
+  try {
+    await KfDevice.openWhatsAppChat({ phone: digits, text });
+  } catch (e) {
+    back.cancel();
+    throw e;
+  }
+  if (!(await back.promise)) return 'cancelled';
+  if (!(await ask())) return 'cancelled';
+  await KfDevice.shareToWhatsApp({ path, phone: digits });
+  return 'whatsapp';
 }

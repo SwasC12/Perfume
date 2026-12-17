@@ -169,7 +169,11 @@ export class QuoteDetailPage implements OnInit, OnDestroy {
       else {
         const blob = await docsToPdf([html]);
         outcome = action === 'whatsapp' && q.customer?.phone
-          ? await sendPdfToCustomer(blob, name, q.customer.phone, msg)
+          ? await sendPdfToCustomer(blob, name, q.customer.phone, msg, () => this.ui.confirm({
+              title: 'Attach the quote?',
+              message: 'Send the quote PDF ' + q.number + ' into the WhatsApp chat with ' + (q.customer?.name || q.customer?.phone) + '?',
+              confirmLabel: 'Attach PDF', cancelLabel: 'Not now',
+            }))
           : await sharePdf(blob, name, msg);
       }
       if (outcome === 'cancelled') return;

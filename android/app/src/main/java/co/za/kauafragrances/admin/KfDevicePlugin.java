@@ -96,4 +96,30 @@ public class KfDevicePlugin extends Plugin {
             call.reject("Could not open WhatsApp: " + e.getMessage());
         }
     }
+
+    /**
+     * Opens the chat with any WhatsApp number (saved as a contact or not), with `text` typed in.
+     * WhatsApp's click-to-chat link can't carry a file, so the PDF follows with shareToWhatsApp,
+     * which then lands in this (now existing) chat.
+     */
+    @PluginMethod
+    public void openWhatsAppChat(PluginCall call) {
+        String digits = call.getString("phone", "").replaceAll("[^0-9]", "");
+        String text = call.getString("text", "");
+        if (digits.isEmpty()) { call.reject("phone required"); return; }
+        String pkg = installed("com.whatsapp.w4b") ? "com.whatsapp.w4b" : installed("com.whatsapp") ? "com.whatsapp" : null;
+        if (pkg == null) { call.reject("WhatsApp is not installed", "NO_WHATSAPP"); return; }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://api.whatsapp.com/send?phone=" + digits + "&text=" + Uri.encode(text)));
+            intent.setPackage(pkg);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("WhatsApp is not installed", "NO_WHATSAPP");
+        } catch (Exception e) {
+            call.reject("Could not open WhatsApp: " + e.getMessage());
+        }
+    }
 }

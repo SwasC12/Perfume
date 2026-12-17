@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import QRCode from 'qrcode';
 import { Order, Quote, StoreSettings } from './models';
-import { waDigits, whatsappFile } from './device';
+import { waDigits, whatsappChatThenFile, whatsappFile } from './device';
 
 /**
  * Order documents: tax-invoice style invoice + warehouse packing slip, and
@@ -649,12 +649,17 @@ export type SendOutcome = 'whatsapp' | ShareOutcome;
  * customer's chat with the file attached (falls back to the share sheet).
  * On the web it downloads the PDF and opens the chat with the message.
  */
-export async function sendPdfToCustomer(blob: Blob, filename: string, phone: string, message: string): Promise<SendOutcome> {
+export async function sendPdfToCustomer(
+  blob: Blob, filename: string, phone: string, message: string,
+  /** When given: open the chat by number first (works for numbers that aren't saved), then ask before attaching the PDF. */
+  askToAttach?: () => Promise<boolean>,
+): Promise<SendOutcome> {
   const digits = waDigits(phone);
   if (Capacitor.isNativePlatform() && digits) {
     try {
       const { Filesystem, Directory } = await import('@capacitor/filesystem');
       const written = await Filesystem.writeFile({ path: filename, data: await blobToBase64(blob), directory: Directory.Cache });
+      if (askToAttach) return await whatsappChatThenFile(written.uri, digits, message, askToAttach);
       if (await whatsappFile(written.uri, digits, message)) return 'whatsapp';
     } catch { /* fall through to the share sheet */ }
     return sharePdf(blob, filename, message);
