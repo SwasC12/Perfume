@@ -37,9 +37,9 @@ export class EmailService {
   }
 
   /** Tell the customer their parcel is on its way, with the waybill details. */
-  shipping(order: Order): void {
-    if (!order.customer?.email) return;
-    void this.sendStatus(order, 'shipped');
+  shipping(order: Order): Promise<boolean> {
+    if (!order.customer?.email) return Promise.resolve(false);
+    return this.sendStatus(order, 'shipped');
   }
 
   private async sendStatus(order: Order, status: Extract<OrderStatus, 'paid' | 'fulfilled' | 'shipped' | 'delivered'> | 'packaged'): Promise<boolean> {

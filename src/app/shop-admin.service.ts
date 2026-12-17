@@ -452,6 +452,10 @@ export class ShopAdminService {
     await updateDoc(doc(getDb(), 'orders', id), { stage, updatedAt: Date.now() });
   }
 
+  async markShippedEmailSent(id: string, waybill: string | null): Promise<void> {
+    await updateDoc(doc(getDb(), 'orders', id), { shippedEmailAt: Date.now(), shippedEmailWaybill: waybill || null });
+  }
+
   async markPackedEmailSent(id: string): Promise<void> {
     await updateDoc(doc(getDb(), 'orders', id), { packedEmailAt: Date.now() });
   }

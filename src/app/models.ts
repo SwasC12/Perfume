@@ -241,6 +241,9 @@ export interface Order {
   stage?: FulfilStage;
   /** When the "order packed" email went out (sent once per order). */
   packedEmailAt?: number | null;
+  /** When the "on its way" (shipped) email went out, and the waybill it carried. Sent once per waybill. */
+  shippedEmailAt?: number | null;
+  shippedEmailWaybill?: string | null;
   channel?: 'online' | 'pos';
   paymentMethod?: string; // cash | card | eft | yoco
   courier?: string;

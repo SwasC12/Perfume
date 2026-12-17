@@ -15,7 +15,7 @@ import {
 } from '../../order-docs';
 import { ORDER_STATUSES, deliveryLine, itemCount, orderDateTime, orderFlags, paymentText } from './order-util';
 import { runDocs } from './doc-actions';
-import { applyOrderStatus, notifyPacked, packedEmailMessage, statusBlockReason } from './order-status';
+import { applyOrderStatus, emailedWaybill, notifyPacked, notifyShipped, packedEmailMessage, statusBlockReason } from './order-status';
 import { LottieComponent } from '../../shared/lottie.component';
 
 type NextAction =
@@ -234,12 +234,52 @@ export class OrderDetailPage {
       const waybill = this.trackNo().trim();
       let link = this.trackUrl().trim();
       if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
+      // A waybill means the parcel is with the courier: the order is marked shipped at the same time,
+      // so "Mark shipped" can't send the customer a second "on its way" email afterwards.
+      const ship = !!waybill && (o.status === 'paid' || o.status === 'fulfilled');
+      if (ship && this.stageIndex(o) < FULFIL_STAGES.indexOf('packaged')) {
+        const go = await this.ui.confirm({
+          title: 'Not packed yet',
+          message: o.reference + ' hasn\'t been marked packed. Save the tracking and mark it shipped anyway?',
+          confirmLabel: 'Mark shipped',
+        });
+        if (!go) return;
+      }
+      // Already emailed a different waybill (e.g. fixing a typo): ask before emailing again.
+      const before = emailedWaybill(o);
+      let resend = false;
+      if (waybill && before !== null && before !== waybill && o.customer?.email && o.channel !== 'pos') {
+        resend = await this.ui.confirm({
+          title: 'Email the new tracking number?',
+          message: (o.customer.name || 'The customer') + ' was already emailed waybill ' + (before || '(none)') +
+            '. Send them a new "on its way" email with ' + waybill + '?',
+          confirmLabel: 'Send update',
+          cancelLabel: 'Just save',
+        });
+      }
+
       await this.shop.setOrderTracking(o, courier, waybill, link);
       this.trackUrl.set(link);
-      const updated: Order = { ...o, courier: courier || undefined, trackingNumber: waybill || undefined, trackingUrl: link || undefined };
-      // The customer must always be able to see where their parcel is.
-      if (waybill) this.email.shipping(updated);
-      this.ui.toast(waybill ? 'Tracking saved — customer emailed' : 'Tracking saved', 'ok');
+      let updated: Order = { ...o, courier: courier || undefined, trackingNumber: waybill || undefined, trackingUrl: link || undefined };
+      const parts = ['Tracking saved'];
+      if (ship) {
+        if (o.stage !== 'shipped') await this.shop.setOrderStage(o.id, 'shipped');
+        await this.shop.setOrderStatus(updated, 'shipped');
+        updated = { ...updated, status: 'shipped', stage: 'shipped' };
+        parts.push('marked shipped');
+      }
+      let kind: 'ok' | 'err' | 'info' = 'ok';
+      if (waybill && updated.status === 'shipped') {
+        const r = await notifyShipped(this.shop, this.email, updated, resend);
+        const who = o.customer?.name || 'the customer';
+        if (r === 'sent') parts.push('emailed ' + who);
+        else if (r === 'failed') { parts.push('but the email to ' + who + ' could not be sent'); kind = 'err'; }
+        else if (r === 'already') parts.push(who + ' already has the tracking email');
+      } else if (waybill && (o.status === 'pending' || o.status === 'cancelled')) {
+        parts.push('not shipped or emailed: the order is ' + o.status);
+        kind = 'info';
+      }
+      this.ui.toast(parts.join(' · '), kind);
     } catch {
       this.ui.toast('Could not save tracking', 'err');
     } finally {

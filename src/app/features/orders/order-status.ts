@@ -41,7 +41,7 @@ export async function applyOrderStatus(shop: ShopAdminService, email: EmailServi
     await shop.restoreStockForOrder(o);
     await shop.releaseDiscount(o);
   }
-  if (status === 'shipped') email.shipping(o);
+  if (status === 'shipped') void notifyShipped(shop, email, o);
   else if (status === 'paid' || status === 'fulfilled' || status === 'delivered') email.status(o, status);
 }
 
@@ -72,5 +72,33 @@ export function packedEmailMessage(r: PackedEmail, o: Order): { text: string; ki
     case 'failed': return { text: 'Packed, but the email to ' + who + ' could not be sent', kind: 'err' };
     case 'already': return { text: who + ' was already emailed that it is packed', kind: 'info' };
     default: return null;
+  }
+}
+
+/**
+ * The waybill the customer was last emailed, or null if they never got the "on its way" email.
+ * Orders shipped before this was recorded: a saved waybill on a shipped order was already emailed.
+ */
+export function emailedWaybill(o: Order): string | null {
+  if (o.shippedEmailAt) return (o.shippedEmailWaybill || o.trackingNumber || '').trim();
+  if ((o.status === 'shipped' || o.status === 'delivered') && (o.trackingNumber || '').trim()) return (o.trackingNumber || '').trim();
+  return null;
+}
+
+export type ShippedEmail = 'sent' | 'already' | 'skipped' | 'failed';
+
+/**
+ * "Your order is on its way": sent once per order. `resend` sends it again (e.g. a corrected waybill,
+ * after the admin agreed). Never throws.
+ */
+export async function notifyShipped(shop: ShopAdminService, email: EmailService, o: Order, resend = false): Promise<ShippedEmail> {
+  if (o.channel === 'pos' || !o.customer?.email) return 'skipped';
+  if (!resend && emailedWaybill(o) !== null) return 'already';
+  try {
+    if (!(await email.shipping(o))) return 'failed';
+    await shop.markShippedEmailSent(o.id, (o.trackingNumber || '').trim() || null).catch(() => {});
+    return 'sent';
+  } catch {
+    return 'failed';
   }
 }
