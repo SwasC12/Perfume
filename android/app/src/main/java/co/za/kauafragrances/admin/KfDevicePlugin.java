@@ -73,7 +73,8 @@ public class KfDevicePlugin extends Plugin {
         String text = call.getString("text", "");
         if (path == null) { call.reject("path required"); return; }
 
-        String pkg = installed("com.whatsapp") ? "com.whatsapp" : installed("com.whatsapp.w4b") ? "com.whatsapp.w4b" : null;
+        // The shop's WhatsApp Business account first: invoices must come from the business number, not a personal one.
+        String pkg = installed("com.whatsapp.w4b") ? "com.whatsapp.w4b" : installed("com.whatsapp") ? "com.whatsapp" : null;
         if (pkg == null) { call.reject("WhatsApp is not installed", "NO_WHATSAPP"); return; }
 
         try {
