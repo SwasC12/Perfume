@@ -11,7 +11,9 @@ import { EmailBlock, EmailBrand, EmailTemplate, Vars, normalizeBrand, normalizeT
 const API = 'https://kauafragrances.co.za/api';
 
 export type NewsletterStatus = 'draft' | 'scheduled' | 'sending' | 'sent';
-export type NewsletterAudience = 'subscribers' | 'selected';
+export type NewsletterAudience = 'subscribers' | 'selected' | 'all';
+/** 'custom': one-off emails (apology, notice) to everyone or chosen customers, listed apart from newsletters. */
+export type EmailKind = 'newsletter' | 'custom';
 export interface PickedRecipient { uid: string; name: string }
 /** The Worker sends to at most this many hand-picked customers per email. */
 export const MAX_PICKED = 500;
@@ -22,7 +24,8 @@ export interface Newsletter {
   preheader: string;
   blocks: EmailBlock[];
   status: NewsletterStatus;
-  /** Who gets it: everyone who opted in (default), or only the customers picked by hand. */
+  kind?: EmailKind;
+  /** Who gets it: everyone who opted in (default), only the customers picked by hand, or every customer ("all"). */
   audience?: NewsletterAudience;
   /** Customers picked by hand (audience "selected"); the Worker mails each at their account email. */
   pickedRecipients?: PickedRecipient[];
@@ -49,6 +52,8 @@ export interface SendResult {
 /** GET /api/email/usage — emails counted by the Worker's spend guard (SAST day / month). */
 export interface EmailUsage {
   today: number; month: number; dailyLimit: number; monthlyLimit: number;
+  /** The most the limits can be set to (hard maximums in the shop server's code). */
+  dailyCeiling?: number; monthlyCeiling?: number;
   lastBlocked: { at: number; reason: string; kind: string } | null;
 }
 
@@ -162,7 +167,7 @@ export class EmailDataService {
     await setDoc(doc(getDb(), 'emailTemplates', '_brand'), clean({ brand, updatedAt: Date.now() }));
   }
 
-  async createNewsletter(seed: Pick<Newsletter, 'subject' | 'preheader' | 'blocks'> & Partial<Pick<Newsletter, 'audience' | 'pickedRecipients'>>): Promise<string> {
+  async createNewsletter(seed: Pick<Newsletter, 'subject' | 'preheader' | 'blocks'> & Partial<Pick<Newsletter, 'audience' | 'pickedRecipients' | 'kind'>>): Promise<string> {
     const now = Date.now();
     const ref = await addDoc(collection(getDb(), 'newsletters'), clean({
       subject: seed.subject, preheader: seed.preheader, blocks: seed.blocks,
@@ -208,6 +213,11 @@ export class EmailDataService {
 
   sendNewsletterTest(template: EmailTemplate, to: string): Promise<SendResult> {
     return this.post('/email/test', { kind: 'newsletter', template: clean(template), to });
+  }
+
+  /** Change the daily / monthly email caps (the shop server enforces them straight away). */
+  setLimits(daily: number, monthly: number): Promise<SendResult & Record<string, unknown>> {
+    return this.post('/email/limits', { daily, monthly });
   }
 
   sendNewsletter(id: string): Promise<SendResult> {

@@ -1,12 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { UiService } from '../../core/ui.service';
 import { IconComponent } from '../../icon.component';
 import { LoaderComponent } from '../../shared/loader.component';
 import { LottieComponent } from '../../shared/lottie.component';
-import { EmailDataService, Newsletter, NewsletterStatus } from './email-data.service';
-import { defaultNewsletter } from './render';
+import { EmailDataService, EmailKind, Newsletter, NewsletterStatus } from './email-data.service';
+import { defaultCustomEmail, defaultNewsletter } from './render';
 
 export const NL_STATUS: Record<NewsletterStatus, { label: string; cls: string }> = {
   draft: { label: 'draft', cls: 'pill' },
@@ -25,13 +25,18 @@ export const NL_STATUS: Record<NewsletterStatus, { label: string; cls: string }>
   <header class="page-head compact">
     <div>
       <a class="back" routerLink="/emails"><app-icon name="chevron-left" [size]="16" /> Emails</a>
-      <h1 class="page-title">Newsletters</h1>
-      <p class="page-sub">{{ data.subscribers().length }} subscriber{{ data.subscribers().length === 1 ? '' : 's' }} (customers who said yes to news)</p>
+      @if (custom()) {
+        <h1 class="page-title">Custom emails</h1>
+        <p class="page-sub">Your own emails, like an apology or a notice, to every customer or the ones you choose.</p>
+      } @else {
+        <h1 class="page-title">Newsletters</h1>
+        <p class="page-sub">{{ data.subscribers().length }} subscriber{{ data.subscribers().length === 1 ? '' : 's' }} (customers who said yes to news)</p>
+      }
     </div>
     <div class="page-actions">
       <button type="button" class="btn btn-primary" (click)="create()" [disabled]="creating()">
         @if (creating()) { <kf-loader [size]="18" inline /> } @else { <app-icon name="plus" [size]="16" /> }
-        New newsletter
+        {{ custom() ? 'New email' : 'New newsletter' }}
       </button>
     </div>
   </header>
@@ -43,18 +48,22 @@ export const NL_STATUS: Record<NewsletterStatus, { label: string; cls: string }>
   </div>
 
   @if (!data.newslettersLoaded()) {
-    <kf-loader label="Loading newsletters…" />
+    <kf-loader label="Loading…" />
   } @else if (rows().length === 0) {
     <div class="card"><div class="empty">
       <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
-      <h3>{{ filter() === 'all' ? 'No newsletters yet' : 'Nothing here' }}</h3>
-      <p>Write one with products from the shop, preview it, send yourself a test, then send it to your subscribers.</p>
-      <button type="button" class="btn btn-primary" (click)="create()">New newsletter</button>
+      <h3>{{ filter() !== 'all' ? 'Nothing here' : custom() ? 'No custom emails yet' : 'No newsletters yet' }}</h3>
+      @if (custom()) {
+        <p>Design an email, preview it, send yourself a test, then send it to everyone or just the customers you pick. Keep a design as a draft and use Duplicate to send it again later.</p>
+      } @else {
+        <p>Write one with products from the shop, preview it, send yourself a test, then send it to your subscribers.</p>
+      }
+      <button type="button" class="btn btn-primary" (click)="create()">{{ custom() ? 'New email' : 'New newsletter' }}</button>
     </div></div>
   } @else {
     <div class="list">
       @for (n of rows(); track n.id) {
-        <a class="list-item" [routerLink]="['/emails/newsletters', n.id]">
+        <a class="list-item" [routerLink]="[base(), n.id]">
           <div class="li-main">
             <span class="li-title"><span class="ellipsis">{{ n.subject || 'Untitled' }}</span> <span [class]="status[n.status].cls">{{ status[n.status].label }}</span></span>
             <span class="li-sub">
@@ -75,6 +84,12 @@ export const NL_STATUS: Record<NewsletterStatus, { label: string; cls: string }>
   `,
 })
 export class NewslettersPage {
+  /** From the route: 'custom' for /emails/custom. */
+  readonly kind = input<EmailKind>('newsletter');
+  readonly custom = computed(() => this.kind() === 'custom');
+  readonly base = computed(() => (this.custom() ? '/emails/custom' : '/emails/newsletters'));
+  /** This list's emails only (newsletters and custom emails share the collection). */
+  private readonly mine = computed(() => this.data.newsletters().filter((n) => (n.kind === 'custom') === this.custom()));
   readonly data = inject(EmailDataService);
   private ui = inject(UiService);
   private router = inject(Router);
@@ -88,7 +103,7 @@ export class NewslettersPage {
 
   readonly rows = computed<Newsletter[]>(() => {
     const f = this.filter();
-    return this.data.newsletters().filter((n) => f === 'all' || n.status === f);
+    return this.mine().filter((n) => f === 'all' || n.status === f);
   });
 
   constructor() {
@@ -97,17 +112,19 @@ export class NewslettersPage {
   }
 
   count(key: 'all' | NewsletterStatus): number {
-    return key === 'all' ? this.data.newsletters().length : this.data.newsletters().filter((n) => n.status === key).length;
+    return key === 'all' ? this.mine().length : this.mine().filter((n) => n.status === key).length;
   }
 
   async create(): Promise<void> {
     this.creating.set(true);
     try {
-      const id = await this.data.createNewsletter(defaultNewsletter());
-      await this.router.navigate(['/emails/newsletters', id]);
+      const id = await this.data.createNewsletter(this.custom()
+        ? { ...defaultCustomEmail(), kind: 'custom', audience: 'selected', pickedRecipients: [] }
+        : defaultNewsletter());
+      await this.router.navigate([this.base(), id]);
     } catch (e) {
       console.error(e);
-      this.ui.toast('Could not create the newsletter. Check your connection.', 'err');
+      this.ui.toast('Could not create the email. Check your connection.', 'err');
     } finally {
       this.creating.set(false);
     }

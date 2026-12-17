@@ -6,7 +6,7 @@ import { IconComponent } from '../../icon.component';
 import { LoaderComponent } from '../../shared/loader.component';
 import { LottieComponent } from '../../shared/lottie.component';
 import { SheetComponent } from '../../shared/sheet.component';
-import { EmailDataService, MAX_PICKED, Newsletter, NewsletterAudience, PickedRecipient } from './email-data.service';
+import { EmailDataService, EmailKind, MAX_PICKED, Newsletter, NewsletterAudience, PickedRecipient } from './email-data.service';
 import { ShopAdminService } from '../../shop-admin.service';
 import { BlockEditorComponent } from './block-editor.component';
 import { EmailPreviewComponent } from './email-preview.component';
@@ -36,6 +36,11 @@ function localInput(ms: number): string {
 })
 export class NewsletterEditPage {
   readonly id = input<string>();
+  /** From the route: 'custom' for /emails/custom/:id (one-off emails to everyone or chosen customers). */
+  readonly kind = input<EmailKind>('newsletter');
+  readonly custom = computed(() => this.kind() === 'custom');
+  readonly base = computed(() => (this.custom() ? '/emails/custom' : '/emails/newsletters'));
+  readonly noun = computed(() => (this.custom() ? 'email' : 'newsletter'));
 
   readonly data = inject(EmailDataService);
   private ui = inject(UiService);
@@ -86,11 +91,15 @@ export class NewsletterEditPage {
     const picked = this.picked();
     return this.customerRows().filter((r) => picked.has(r.uid) && r.nl !== 'yes').length;
   });
-  readonly audienceCount = computed(() => this.audience() === 'selected' ? this.picked().size : this.subscriberCount());
+  readonly audienceCount = computed(() => {
+    const a = this.audience();
+    return a === 'selected' ? this.picked().size : a === 'all' ? this.customerRows().length : this.subscriberCount();
+  });
   readonly audienceLabel = computed(() => {
     const n = this.audienceCount();
-    return this.audience() === 'selected'
-      ? n + ' chosen customer' + (n === 1 ? '' : 's')
+    const a = this.audience();
+    return a === 'selected' ? n + ' chosen customer' + (n === 1 ? '' : 's')
+      : a === 'all' ? 'all ' + n + ' customer' + (n === 1 ? '' : 's')
       : n + ' subscriber' + (n === 1 ? '' : 's');
   });
 
@@ -179,7 +188,7 @@ export class NewsletterEditPage {
       this.subject.set(n.subject || '');
       this.preheader.set(n.preheader || '');
       this.blocks.set(clone(n.blocks || []));
-      this.audience.set(n.audience === 'selected' ? 'selected' : 'subscribers');
+      this.audience.set(n.audience === 'selected' || n.audience === 'all' ? n.audience : n.kind === 'custom' ? 'selected' : 'subscribers');
       this.picked.set(new Map((n.pickedRecipients || []).map((p) => [p.uid, p.name || ''] as [string, string])));
       this.dirty.set(false);
       this.ready.set(true);
@@ -247,6 +256,7 @@ export class NewsletterEditPage {
       title: 'Send to ' + this.audienceLabel() + '?',
       message: '“' + this.subject() + '” goes out now to ' + (chosen
         ? 'the ' + n + ' customer' + (n === 1 ? '' : 's') + ' you picked, at the email on their account'
+        : this.audience() === 'all' ? 'every customer with an account (' + n + '), at the email on their account'
         : n + ' customer' + (n === 1 ? '' : 's') + ' who said yes to news') +
         '. Each email has its own unsubscribe link. This can’t be undone.',
       confirmLabel: 'Send to ' + n,
@@ -308,10 +318,10 @@ export class NewsletterEditPage {
     try {
       const id = await this.data.createNewsletter({
         subject: this.subject() + ' (copy)', preheader: this.preheader(), blocks: clone(this.blocks()),
-        audience: this.audience(), pickedRecipients: this.pickedList(),
+        audience: this.audience(), pickedRecipients: this.pickedList(), kind: this.custom() ? 'custom' : 'newsletter',
       });
       this.seededId = '';
-      await this.router.navigate(['/emails/newsletters', id]);
+      await this.router.navigate([this.base(), id]);
     } catch {
       this.ui.toast('Could not duplicate. Check your connection.', 'err');
     }
@@ -327,7 +337,7 @@ export class NewsletterEditPage {
     if (!ok) return;
     try {
       await this.data.deleteNewsletter(id);
-      await this.router.navigate(['/emails/newsletters']);
+      await this.router.navigate([this.base()]);
       this.ui.toast('Deleted', 'ok');
     } catch {
       this.ui.toast('Could not delete. Check your connection.', 'err');

@@ -2,20 +2,20 @@
   <div class="page narrow">
     <div class="card"><div class="empty">
       <kf-lottie class="empty-anim" name="empty" [size]="104" loop />
-      <h3>Newsletter not found</h3>
+      <h3>{{ custom() ? 'Email' : 'Newsletter' }} not found</h3>
       <p>It may have been deleted.</p>
-      <a class="btn" routerLink="/emails/newsletters">Back to newsletters</a>
+      <a class="btn" [routerLink]="base()">Back</a>
     </div></div>
   </div>
 } @else if (!ready()) {
-  <div class="page"><kf-loader label="Loading newsletter…" /></div>
+  <div class="page"><kf-loader label="Loading…" /></div>
 } @else {
 <div class="page">
   <header class="page-head compact">
     <div>
-      <a class="back" routerLink="/emails/newsletters"><app-icon name="chevron-left" [size]="16" /> Newsletters</a>
+      <a class="back" [routerLink]="base()"><app-icon name="chevron-left" [size]="16" /> {{ custom() ? 'Custom emails' : 'Newsletters' }}</a>
       <h1 class="page-title row nowrap">
-        <span class="ellipsis">{{ subject() || 'Untitled newsletter' }}</span>
+        <span class="ellipsis">{{ subject() || 'Untitled ' + noun() }}</span>
         <span [class]="statusInfo[nl()!.status].cls">{{ statusInfo[nl()!.status].label }}</span>
         @if (dirty()) { <span class="pill warn">unsaved</span> }
       </h1>
@@ -63,7 +63,11 @@
       }
     </div>
     <div class="seg block" aria-label="Who gets this email">
-      <button type="button" [class.on]="audience() === 'subscribers'" [disabled]="locked()" (click)="setAudience('subscribers')">All subscribers ({{ subscriberCount() }})</button>
+      @if (custom()) {
+        <button type="button" [class.on]="audience() === 'all'" [disabled]="locked()" (click)="setAudience('all')">Everyone ({{ customerRows().length }})</button>
+      } @else {
+        <button type="button" [class.on]="audience() === 'subscribers'" [disabled]="locked()" (click)="setAudience('subscribers')">All subscribers ({{ subscriberCount() }})</button>
+      }
       <button type="button" [class.on]="audience() === 'selected'" [disabled]="locked()" (click)="setAudience('selected')">Chosen customers</button>
     </div>
     @if (audience() === 'selected') {
@@ -71,6 +75,8 @@
       @if (pickedNotOptedIn() > 0 && !locked()) {
         <div class="notice warn">{{ pickedNotOptedIn() }} of them didn't opt in to news. That's fine for news about their order or account, but don't send them marketing (POPIA).</div>
       }
+    } @else if (audience() === 'all') {
+      <p class="tiny muted">Every customer with an account, at the email on their account. Use it for news about their orders or the shop (an apology, a change to delivery), not for marketing: that's what newsletters are for.</p>
     } @else {
       <p class="tiny muted">Everyone who said yes to news at sign-up or checkout and has a verified email.</p>
     }
@@ -84,9 +90,9 @@
   <div class="ed">
     <div class="pane" [class.on]="tab() === 'edit'">
       @if (nl()!.status === 'sending') {
-        <div class="notice">This newsletter is being sent, so it can't be changed. Duplicate it to send a new version.</div>
+        <div class="notice">This {{ noun() }} is being sent, so it can't be changed. Duplicate it to send a new version.</div>
       } @else if (locked()) {
-        <div class="notice">This newsletter has been sent, so it can't be changed. Duplicate it to send a new version.</div>
+        <div class="notice">This {{ noun() }} has been sent, so it can't be changed. Duplicate it to send a new version.</div>
       } @else if (nl()!.status === 'scheduled') {
         <div class="notice">Scheduled. Changes you save are what goes out. <button type="button" class="btn btn-ghost btn-sm" (click)="unschedule()">Cancel schedule</button></div>
       }
@@ -124,7 +130,7 @@
           <button type="button" class="btn btn-ghost btn-sm text-danger" (click)="remove()"><app-icon name="trash" [size]="15" /> Delete</button>
         }
       </div>
-      <p class="tiny muted">Every newsletter ends with the shop footer and a personal one-click unsubscribe link.</p>
+      <p class="tiny muted">Every {{ noun() }} ends with the shop footer and a personal one-click unsubscribe link from newsletters.</p>
     </div>
 
     <div class="pane pv-pane" [class.on]="tab() === 'preview'">
@@ -153,7 +159,7 @@
 }
 
 @if (scheduling()) {
-  <kf-sheet title="Schedule newsletter" [subtitle]="'Goes to the ' + audienceLabel() + ' at that time (checked every 10 minutes).'" (closed)="scheduling.set(false)">
+  <kf-sheet [title]="'Schedule ' + noun()" [subtitle]="'Goes to the ' + audienceLabel() + ' at that time (checked every 10 minutes).'" (closed)="scheduling.set(false)">
     <div class="form">
       <div class="field">
         <label for="nl-at">Send at</label>

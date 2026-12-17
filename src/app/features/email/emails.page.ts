@@ -49,7 +49,10 @@ const COLOURS: { key: BrandKey; label: string }[] = [
     <section class="card card-pad usage" aria-label="Email usage">
       <p class="small"><strong>Emails sent:</strong> today <span class="num">{{ u.today }}/{{ u.dailyLimit }}</span> · this month <span class="num">{{ u.month }}/{{ u.monthlyLimit }}</span>
         <span class="muted">(≈ {{ cost(u.month) }} estimate)</span></p>
-      <p class="tiny muted">Amazon SES, about US$0.10 per 1,000 emails. Sending stops by itself at these limits.</p>
+      <div class="usage-row">
+        <p class="tiny muted">Amazon SES, about US$0.10 per 1,000 emails. Sending stops by itself at these limits.</p>
+        <button type="button" class="btn btn-sm" (click)="openLimits(u)">Change limits</button>
+      </div>
       @if (recentBlock(u); as b) {
         <div class="notice danger">Email was blocked {{ b.at | date: 'd MMM, HH:mm' }}: {{ b.reason }}</div>
       }
@@ -57,6 +60,14 @@ const COLOURS: { key: BrandKey; label: string }[] = [
   } @else if (usageError()) {
     <p class="tiny muted">Couldn’t load email usage from the shop server.</p>
   }
+
+  <a class="card card-pad nl-card" routerLink="/emails/custom">
+    <div>
+      <strong>Custom emails</strong>
+      <p class="small muted">Design your own email, like an apology or a notice, and send it to every customer or the ones you choose.</p>
+    </div>
+    <app-icon name="chevron-right" [size]="18" />
+  </a>
 
   <a class="card card-pad nl-card" routerLink="/emails/newsletters">
     <div>
@@ -90,6 +101,30 @@ const COLOURS: { key: BrandKey; label: string }[] = [
     }
   }
 </div>
+
+@if (limitsOpen()) {
+  <kf-sheet title="Email limits" subtitle="The most emails the shop may send. Sending stops by itself when one is reached." (closed)="limitsOpen.set(false)">
+    <div class="form">
+      <div class="field">
+        <label for="lim-day">Per day</label>
+        <input id="lim-day" type="number" min="1" [max]="limitMax().daily" inputmode="numeric" [value]="limDaily()" (input)="limDaily.set(+$any($event.target).value)" />
+        <span class="hint">Up to {{ limitMax().daily }}. Welcome, verification and password emails stop at 75% of this, so the rest of the day is kept for order emails.</span>
+      </div>
+      <div class="field">
+        <label for="lim-month">Per month</label>
+        <input id="lim-month" type="number" min="1" [max]="limitMax().monthly" inputmode="numeric" [value]="limMonthly()" (input)="limMonthly.set(+$any($event.target).value)" />
+        <span class="hint">Up to {{ limitMax().monthly }}. The first 3,000 a month are free on Amazon SES for your first year, then about {{ cost(1000) }} per 1,000. At {{ limMonthly() || 0 }} a month that's at most ≈ {{ cost(limMonthly() || 0) }}.</span>
+      </div>
+      @if (limitError()) { <div class="notice danger">{{ limitError() }}</div> }
+    </div>
+    <ng-container sheet-actions>
+      <button type="button" class="btn" (click)="limitsOpen.set(false)">Cancel</button>
+      <button type="button" class="btn btn-primary" (click)="saveLimits()" [disabled]="savingLimits()">
+        @if (savingLimits()) { <kf-loader [size]="18" inline /> } Save limits
+      </button>
+    </ng-container>
+  </kf-sheet>
+}
 
 @if (brandOpen()) {
   <kf-sheet title="Email brand" subtitle="Logo, words and colours used by every customised email and newsletter." size="wide" (closed)="brandOpen.set(false)">
@@ -145,6 +180,7 @@ const COLOURS: { key: BrandKey; label: string }[] = [
     .nl-card p { margin-top: 2px; }
     .usage { margin-bottom: 8px; display: grid; gap: 4px; }
     .usage .notice { margin-top: 6px; }
+    .usage-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .grp { margin: 18px 0 8px; }
     .li-title .pill { margin-left: 6px; }
     .brand-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
@@ -165,6 +201,35 @@ export class EmailsPage {
   readonly brand = signal<EmailBrand>({ ...DEFAULT_BRAND });
   readonly usage = signal<EmailUsage | null>(null);
   readonly usageError = signal(false);
+
+  // ---- email caps (Change limits)
+  readonly limitsOpen = signal(false);
+  readonly savingLimits = signal(false);
+  readonly limDaily = signal(300);
+  readonly limMonthly = signal(3000);
+  readonly limitError = signal('');
+  readonly limitMax = computed(() => ({ daily: this.usage()?.dailyCeiling || 1000, monthly: this.usage()?.monthlyCeiling || 10000 }));
+
+  openLimits(u: EmailUsage): void {
+    this.limDaily.set(u.dailyLimit);
+    this.limMonthly.set(u.monthlyLimit);
+    this.limitError.set('');
+    this.limitsOpen.set(true);
+  }
+
+  async saveLimits(): Promise<void> {
+    const d = Math.floor(this.limDaily()), m = Math.floor(this.limMonthly()), max = this.limitMax();
+    if (!(d >= 1 && d <= max.daily)) { this.limitError.set('Per day must be between 1 and ' + max.daily + '.'); return; }
+    if (!(m >= 1 && m <= max.monthly)) { this.limitError.set('Per month must be between 1 and ' + max.monthly + '.'); return; }
+    if (m < d) { this.limitError.set("Per month can't be lower than per day."); return; }
+    this.savingLimits.set(true);
+    const r = await this.data.setLimits(d, m);
+    this.savingLimits.set(false);
+    if (!r.ok) { this.limitError.set(r.error || 'Could not save the limits.'); return; }
+    this.limitsOpen.set(false);
+    this.ui.toast('Email limits saved: ' + d + ' a day, ' + m + ' a month', 'ok');
+    void this.loadUsage();
+  }
 
   readonly groups = computed(() => {
     const saved = this.data.templates();

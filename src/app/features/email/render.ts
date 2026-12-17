@@ -693,6 +693,20 @@ export function defaultTemplate(key: string): EmailTemplate | null {
   return null;
 }
 
+/** Starter design for a one-off custom email (apology, notice): no products, just words and a button. */
+export function defaultCustomEmail(): EmailTemplate {
+  return {
+    subject: 'A note from Kauā Fragrances',
+    preheader: '',
+    blocks: [
+      B('heading', { text: 'Hi {{customer.firstName}},', size: 'lg' }),
+      B('text', { text: 'Write your message here.' }),
+      B('button', { label: 'Visit the shop', url: '{{shop.url}}', align: 'center' }),
+      B('text', { text: 'Thank you,\nKauā Fragrances', size: 'sm' }),
+    ],
+  };
+}
+
 export function defaultNewsletter(): EmailTemplate {
   return {
     subject: 'New at Kauā Fragrances',
