@@ -20,6 +20,7 @@ import { PromotionsService } from './promotions/promotions.service';
 import { SoundManager } from './sound/sound-manager';
 import { initNotifications } from './notifications';
 import { APP_LABEL } from './version';
+import { UpdaterService } from './updater.service';
 import { registerPush } from './push';
 import { setPlaceholderOverrides } from './product-image';
 
@@ -45,6 +46,7 @@ export class AppComponent {
   private router = inject(Router);
   private location = inject(Location);
   private zone = inject(NgZone);
+  readonly updater = inject(UpdaterService);
 
   readonly groups = NAV_GROUPS;
   readonly menuOpen = signal(false);
@@ -112,6 +114,9 @@ export class AppComponent {
     void registerPush();
     window.addEventListener('pointerdown', () => void SoundManager.unlock(), { once: true });
     this.initBack();
+    // Over-the-air updates: confirm this version started fine, then look for a newer one once signed in.
+    this.updater.start();
+    effect(() => { if (this.isAdmin()) untracked(() => void this.updater.check()); });
     // Warm the scanner code while idle so the first scan opens instantly.
     const idle = (window as any).requestIdleCallback ?? ((fn: () => void) => setTimeout(fn, 1500));
     idle(() => { void import('./features/scanner/scan-engine').then((m) => m.ScanEngine.prewarm()); });

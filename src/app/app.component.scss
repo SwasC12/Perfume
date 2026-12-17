@@ -138,3 +138,6 @@
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { transform: scale(.96); opacity: 0; } }
 @keyframes toastIn { from { transform: translate(-50%, 12px); opacity: 0; } }
+
+/* Over-the-air update notice (UpdaterService) */
+.update-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 8px 12px 0; padding: 10px 12px; border-radius: var(--r, 10px); background: var(--primary-soft, #e8f0fe); color: var(--ink, inherit); font-size: 14px; }

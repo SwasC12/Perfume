@@ -15,7 +15,7 @@ import {
 } from '../../order-docs';
 import { ORDER_STATUSES, deliveryLine, itemCount, orderDateTime, orderFlags, paymentText } from './order-util';
 import { runDocs } from './doc-actions';
-import { applyOrderStatus, notifyPacked, statusBlockReason } from './order-status';
+import { applyOrderStatus, notifyPacked, packedEmailMessage, statusBlockReason } from './order-status';
 import { LottieComponent } from '../../shared/lottie.component';
 
 type NextAction =
@@ -208,7 +208,12 @@ export class OrderDetailPage {
     this.busy.set(true);
     try {
       await this.shop.setOrderStage(o.id, stage);
-      if (stage === 'packaged') void notifyPacked(this.shop, this.email, o);
+      if (stage === 'packaged') {
+        void notifyPacked(this.shop, this.email, o).then((r) => {
+          const m = packedEmailMessage(r, o);
+          if (m) this.ui.toast(m.text, m.kind);
+        });
+      }
       if (stage === 'shipped' && o.status !== 'shipped' && o.status !== 'delivered' && o.status !== 'cancelled') {
         await this.shop.setOrderStatus(o, 'shipped');
       }

@@ -8,6 +8,7 @@ import { BEEP_TONES, Cue, SoundManager, SoundPrefs } from '../../sound/sound-man
 import { isNative } from '../../notifications';
 import { LoaderComponent } from '../../shared/loader.component';
 import { APP_BUILD, APP_BUILT, APP_COMMIT, APP_VERSION } from '../../version';
+import { UpdaterService } from '../../updater.service';
 
 /** Fields this screen edits. Everything else on the doc (bank details,
  *  placeholder images…) is kept exactly as it is in Firestore. */
@@ -207,6 +208,15 @@ function defaultSettings(): StoreSettings {
         <dt>Running as</dt><dd>{{ native ? 'Android app' : 'Web' }}</dd>
       </dl>
       <p class="tiny muted">After an update, the build number here should be higher than before. If it isn't, the old version is still installed.</p>
+      @if (native) {
+        <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px">
+          <button type="button" class="btn btn-sm" (click)="updater.check(true)" [disabled]="updater.busy()">{{ updater.busy() ? 'Checking…' : 'Check for updates' }}</button>
+          @if (updater.ready()) { <button type="button" class="btn btn-sm btn-primary" (click)="updater.applyNow()">Restart now</button> }
+          @if (updater.apk()) { <button type="button" class="btn btn-sm btn-primary" (click)="updater.installApk()">Install new app version</button> }
+        </div>
+        @if (updater.status()) { <p class="tiny muted" style="margin-top:6px">{{ updater.status() }}</p> }
+        <p class="tiny muted">Updates download by themselves when the app opens and are used from the next launch.</p>
+      }
     </div>
   </section>
 </div>
@@ -222,6 +232,7 @@ export class SettingsPage {
   readonly shop = inject(ShopAdminService);
   private ui = inject(UiService);
   private fieldScan = inject(FieldScanService);
+  readonly updater = inject(UpdaterService);
 
   readonly loaded = signal(false);
   readonly saving = signal(false);

@@ -63,6 +63,17 @@
       }
     </header>
 
+    @if (updater.apk(); as a) {
+      <div class="update-bar" role="status">
+        <span>New app version {{ a.versionName }} available.</span>
+        <button type="button" class="btn btn-sm btn-primary" (click)="updater.installApk()">Download &amp; install</button>
+      </div>
+    } @else if (updater.ready()) {
+      <div class="update-bar" role="status">
+        <span>Update {{ updater.ready()?.label }} is ready.</span>
+        <button type="button" class="btn btn-sm btn-primary" (click)="updater.applyNow()">Restart now</button>
+      </div>
+    }
     <main class="content">
       <router-outlet />
     </main>

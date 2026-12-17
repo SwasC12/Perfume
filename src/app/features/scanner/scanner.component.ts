@@ -8,7 +8,7 @@ import { FormsModule } from '@angular/forms';
 import QRCode from 'qrcode';
 import { ShopAdminService } from '../../shop-admin.service';
 import { EmailService } from '../../email.service';
-import { notifyPacked } from '../orders/order-status';
+import { notifyPacked, packedEmailMessage } from '../orders/order-status';
 import { SoundManager } from '../../sound/sound-manager';
 import { Order, Product, ProductSizeKey, PRODUCT_SIZE_LABELS, sizeOptions } from '../../models';
 import { IconComponent } from '../../icon.component';
@@ -576,8 +576,14 @@ export class ScannerComponent implements AfterViewInit, OnDestroy {
     this.busy.set(true);
     try {
       await this.shop.setOrderStage(o.id, 'packaged');
-      void notifyPacked(this.shop, this.email, o);
-      this.result.set({ kind: 'ok', code: '', at: Date.now(), title: o.reference + ' packed', sub: 'Stage set to packaged. Scan the next slip.' });
+      const packedAt = Date.now();
+      this.result.set({ kind: 'ok', code: '', at: packedAt, title: o.reference + ' packed', sub: 'Stage set to packaged. Emailing the customer…' });
+      void notifyPacked(this.shop, this.email, o).then((r) => this.zone.run(() => {
+        const m = packedEmailMessage(r, o);
+        const cur = this.result();
+        // Only update the panel if it still shows this order (nothing new was scanned meanwhile).
+        if (cur && cur.at === packedAt) this.result.set({ ...cur, kind: m && m.kind === 'err' ? 'err' : 'ok', sub: (m ? m.text + '. ' : 'Stage set to packaged. ') + 'Scan the next slip.' });
+      }));
       SoundManager.feedback('orderDispatched');
       this.packOrder.set(null);
       this.pack.set([]);

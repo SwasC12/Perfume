@@ -49,10 +49,28 @@ export async function applyOrderStatus(shop: ShopAdminService, email: EmailServi
  * Order set to "packaged": email the customer once that it is packed and waiting for the courier.
  * Only online orders that are paid (not POS sales, cancelled or already shipped ones). Never throws.
  */
-export async function notifyPacked(shop: ShopAdminService, email: EmailService, o: Order): Promise<void> {
-  if (o.packedEmailAt || o.channel === 'pos' || !o.customer?.email) return;
-  if (o.status !== 'paid' && o.status !== 'fulfilled') return;
+export type PackedEmail = 'sent' | 'already' | 'skipped' | 'failed';
+
+export async function notifyPacked(shop: ShopAdminService, email: EmailService, o: Order): Promise<PackedEmail> {
+  if (o.packedEmailAt) return 'already';
+  if (o.channel === 'pos' || !o.customer?.email) return 'skipped';
+  if (o.status !== 'paid' && o.status !== 'fulfilled') return 'skipped';
   try {
-    if (await email.packed(o)) await shop.markPackedEmailSent(o.id);
-  } catch { /* the stage change itself already succeeded */ }
+    if (!(await email.packed(o))) return 'failed';
+    await shop.markPackedEmailSent(o.id).catch(() => {});
+    return 'sent';
+  } catch {
+    return 'failed'; // the stage change itself already succeeded
+  }
+}
+
+/** One line for the toast after an order is packed. Null when there is nothing to say. */
+export function packedEmailMessage(r: PackedEmail, o: Order): { text: string; kind: 'ok' | 'err' | 'info' } | null {
+  const who = o.customer?.name || o.customer?.email || 'the customer';
+  switch (r) {
+    case 'sent': return { text: 'Emailed ' + who + ': order packed', kind: 'ok' };
+    case 'failed': return { text: 'Packed, but the email to ' + who + ' could not be sent', kind: 'err' };
+    case 'already': return { text: who + ' was already emailed that it is packed', kind: 'info' };
+    default: return null;
+  }
 }

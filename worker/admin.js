@@ -195,8 +195,109 @@ async function rumiProxy(url) {
   }
 }
 
+// ---------- over-the-air updates for the Kaua Tracker app (/updates/*) ----------
+// The phone app has no gate cookie, so it proves who it is with the admin's Firebase ID token
+// (?t=..., valid for an hour). Only the shop admin's account may download updates. The files are
+// also signed (see scripts/release-update.mjs), so the app rejects anything not signed by us.
+const FIREBASE_PROJECT = 'perfume-3b075';
+const UPDATE_ADMIN_UID = 'iQjj1HHAUAM6BzWGcoYWepQCpRx2';
+const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+let jwksCache = { at: 0, keys: [] };
+
+function b64urlBytes(s) {
+  const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4);
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+}
+
+async function googleKeys(force) {
+  if (!force && jwksCache.keys.length && Date.now() - jwksCache.at < 3600000) return jwksCache.keys;
+  const res = await fetch(JWKS_URL);
+  if (!res.ok) throw new Error('jwks ' + res.status);
+  const data = await res.json();
+  jwksCache = { at: Date.now(), keys: Array.isArray(data.keys) ? data.keys : [] };
+  return jwksCache.keys;
+}
+
+/** True when `token` is a valid, unexpired Firebase ID token for the shop admin. Fails closed. */
+async function isAdminIdToken(token) {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 3 || token.length > 4096) return false;
+    const header = JSON.parse(new TextDecoder().decode(b64urlBytes(parts[0])));
+    const claims = JSON.parse(new TextDecoder().decode(b64urlBytes(parts[1])));
+    if (header.alg !== 'RS256' || !header.kid) return false;
+    const now = Math.floor(Date.now() / 1000);
+    if (claims.aud !== FIREBASE_PROJECT || claims.iss !== 'https://securetoken.google.com/' + FIREBASE_PROJECT) return false;
+    if (claims.sub !== UPDATE_ADMIN_UID || !(claims.exp > now) || !(claims.iat <= now + 300)) return false;
+    let jwk = (await googleKeys(false)).find((k) => k.kid === header.kid);
+    if (!jwk) jwk = (await googleKeys(true)).find((k) => k.kid === header.kid);
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64urlBytes(parts[2]), enc.encode(parts[0] + '.' + parts[1]));
+  } catch {
+    return false;
+  }
+}
+
+/** The app runs at https://localhost inside the APK: let it read the manifest. */
+function updateCors(request, headers) {
+  const origin = request.headers.get('Origin') || '';
+  if (origin === 'https://localhost' || origin === 'capacitor://localhost') {
+    headers.set('Access-Control-Allow-Origin', origin);
+    headers.set('Vary', 'Origin');
+  }
+  return headers;
+}
+
+async function serveUpdate(request, env, url) {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: updateCors(request, new Headers({ 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '600' })) });
+  }
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+  const name = url.pathname.slice('/updates/'.length);
+  if (!/^(manifest\.json|web-\d{1,9}\.zip|app\.apk)$/.test(name)) return new Response('Not found', { status: 404 });
+  const headers = updateCors(request, new Headers({ 'Cache-Control': 'no-store' }));
+  if (!(await isAdminIdToken(url.searchParams.get('t')))) return new Response('Forbidden', { status: 403, headers });
+  const asset = (p) => env.ASSETS.fetch(new Request(new URL('/updates/' + p, url.origin), { method: 'GET' }));
+  if (name !== 'app.apk') {
+    const res = await asset(name);
+    // The SPA fallback answers unknown paths with index.html: never pass that off as an update file.
+    if (!res.ok || /text\/html/.test(res.headers.get('Content-Type') || '')) return new Response('Not found', { status: 404, headers });
+    headers.set('Content-Type', name.endsWith('.json') ? 'application/json' : 'application/zip');
+    return new Response(request.method === 'HEAD' ? null : res.body, { status: 200, headers });
+  }
+  // The APK is stored in parts (Cloudflare's 25 MiB file cap): stream them back as one file.
+  const manifestRes = await asset('manifest.json');
+  if (!manifestRes.ok || /text\/html/.test(manifestRes.headers.get('Content-Type') || '')) return new Response('Not found', { status: 404, headers });
+  let apk = null;
+  try { apk = JSON.parse(JSON.parse(await manifestRes.text()).payload).apk; } catch { apk = null; }
+  if (!apk || !(apk.parts > 0) || apk.parts > 10) return new Response('Not found', { status: 404, headers });
+  headers.set('Content-Type', 'application/vnd.android.package-archive');
+  headers.set('Content-Disposition', 'attachment; filename="KauaTracker-' + String(apk.versionName || 'update').replace(/[^0-9A-Za-z._-]/g, '') + '.apk"');
+  headers.set('Content-Length', String(apk.size));
+  if (request.method === 'HEAD') return new Response(null, { status: 200, headers });
+  const { readable, writable } = new TransformStream();
+  (async () => {
+    try {
+      for (let i = 0; i < apk.parts; i++) {
+        const part = await asset('app.apk.part' + i);
+        if (!part.ok || !part.body || /text\/html/.test(part.headers.get('Content-Type') || '')) throw new Error('missing part ' + i);
+        await part.body.pipeTo(writable, { preventClose: true });
+      }
+      await writable.close();
+    } catch (e) {
+      await writable.abort(e);
+    }
+  })();
+  return new Response(readable, { status: 200, headers });
+}
+
 async function handle(request, env) {
   const url = new URL(request.url);
+
+  // Updates are authorised by the admin's Firebase sign-in, not the gate cookie (see above).
+  // The raw files (including the APK parts) are never served any other way.
+  if (url.pathname.startsWith('/updates/')) return serveUpdate(request, env, url);
 
   if (url.pathname === '/__logout') {
     const headers = new Headers({ Location: '/', 'Cache-Control': 'no-store' });
