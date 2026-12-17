@@ -11,6 +11,10 @@ import { EmailBlock, EmailBrand, EmailTemplate, Vars, normalizeBrand, normalizeT
 const API = 'https://kauafragrances.co.za/api';
 
 export type NewsletterStatus = 'draft' | 'scheduled' | 'sending' | 'sent';
+export type NewsletterAudience = 'subscribers' | 'selected';
+export interface PickedRecipient { uid: string; name: string }
+/** The Worker sends to at most this many hand-picked customers per email. */
+export const MAX_PICKED = 500;
 
 export interface Newsletter {
   id: string;
@@ -18,6 +22,10 @@ export interface Newsletter {
   preheader: string;
   blocks: EmailBlock[];
   status: NewsletterStatus;
+  /** Who gets it: everyone who opted in (default), or only the customers picked by hand. */
+  audience?: NewsletterAudience;
+  /** Customers picked by hand (audience "selected"); the Worker mails each at their account email. */
+  pickedRecipients?: PickedRecipient[];
   scheduledAt?: number | null;
   sentAt?: number | null;
   recipients?: number;
@@ -154,7 +162,7 @@ export class EmailDataService {
     await setDoc(doc(getDb(), 'emailTemplates', '_brand'), clean({ brand, updatedAt: Date.now() }));
   }
 
-  async createNewsletter(seed: Pick<Newsletter, 'subject' | 'preheader' | 'blocks'>): Promise<string> {
+  async createNewsletter(seed: Pick<Newsletter, 'subject' | 'preheader' | 'blocks'> & Partial<Pick<Newsletter, 'audience' | 'pickedRecipients'>>): Promise<string> {
     const now = Date.now();
     const ref = await addDoc(collection(getDb(), 'newsletters'), clean({
       subject: seed.subject, preheader: seed.preheader, blocks: seed.blocks,

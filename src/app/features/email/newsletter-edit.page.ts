@@ -6,7 +6,8 @@ import { IconComponent } from '../../icon.component';
 import { LoaderComponent } from '../../shared/loader.component';
 import { LottieComponent } from '../../shared/lottie.component';
 import { SheetComponent } from '../../shared/sheet.component';
-import { EmailDataService, Newsletter } from './email-data.service';
+import { EmailDataService, MAX_PICKED, Newsletter, NewsletterAudience, PickedRecipient } from './email-data.service';
+import { ShopAdminService } from '../../shop-admin.service';
 import { BlockEditorComponent } from './block-editor.component';
 import { EmailPreviewComponent } from './email-preview.component';
 import { VarInserter } from './var-inserter';
@@ -45,6 +46,90 @@ export class NewsletterEditPage {
   readonly notFound = computed(() => this.data.newslettersLoaded() && !this.nl());
   readonly locked = computed(() => this.nl()?.status === 'sent' || this.nl()?.status === 'sending');
   readonly subscriberCount = computed(() => this.data.subscribers().length);
+
+  // ---- Who it goes to: all subscribers, or customers picked by hand ----
+  private shop = inject(ShopAdminService);
+  readonly audience = signal<NewsletterAudience>('subscribers');
+  readonly picked = signal<Map<string, string>>(new Map());
+  readonly pickerOpen = signal(false);
+  readonly pickerQuery = signal('');
+  readonly pickerFilter = signal<'all' | 'subscribed' | 'buyers' | 'picked'>('all');
+  readonly maxPicked = MAX_PICKED;
+
+  /** Every customer with an email, once per address, with what helps to choose. */
+  readonly customerRows = computed(() => {
+    const orders = new Map<string, number>();
+    for (const o of this.shop.orders()) {
+      if (o.uid && o.status !== 'cancelled' && o.status !== 'pending') orders.set(o.uid, (orders.get(o.uid) || 0) + 1);
+    }
+    const seen = new Set<string>();
+    const rows: { uid: string; name: string; email: string; nl: 'yes' | 'no' | 'out'; orders: number }[] = [];
+    for (const c of this.shop.customers()) {
+      const email = String(c.email || '').trim().toLowerCase();
+      if (!email || seen.has(email)) continue;
+      seen.add(email);
+      const n = (c as { newsletter?: boolean }).newsletter;
+      rows.push({ uid: c.uid, name: String(c.name || '').trim(), email, nl: n === true ? 'yes' : n === false ? 'out' : 'no', orders: orders.get(c.uid) || 0 });
+    }
+    return rows.sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
+  });
+  readonly pickerRows = computed(() => {
+    const q = this.pickerQuery().trim().toLowerCase();
+    const f = this.pickerFilter();
+    const picked = this.picked();
+    return this.customerRows().filter((r) =>
+      (f === 'all' || (f === 'subscribed' && r.nl === 'yes') || (f === 'buyers' && r.orders > 0) || (f === 'picked' && picked.has(r.uid))) &&
+      (!q || r.name.toLowerCase().includes(q) || r.email.includes(q)));
+  });
+  /** Picked customers who never said yes to news (fine for order/account news, not for marketing). */
+  readonly pickedNotOptedIn = computed(() => {
+    const picked = this.picked();
+    return this.customerRows().filter((r) => picked.has(r.uid) && r.nl !== 'yes').length;
+  });
+  readonly audienceCount = computed(() => this.audience() === 'selected' ? this.picked().size : this.subscriberCount());
+  readonly audienceLabel = computed(() => {
+    const n = this.audienceCount();
+    return this.audience() === 'selected'
+      ? n + ' chosen customer' + (n === 1 ? '' : 's')
+      : n + ' subscriber' + (n === 1 ? '' : 's');
+  });
+
+  setAudience(a: NewsletterAudience): void {
+    if (this.locked() || this.audience() === a) return;
+    this.audience.set(a);
+    this.touch();
+    if (a === 'selected' && this.picked().size === 0) this.openPicker();
+  }
+  openPicker(): void {
+    this.pickerQuery.set('');
+    this.pickerFilter.set(this.picked().size ? 'picked' : 'all');
+    this.pickerOpen.set(true);
+  }
+  isPicked(uid: string): boolean { return this.picked().has(uid); }
+  togglePick(r: { uid: string; name: string }): void {
+    if (this.locked()) return;
+    const m = new Map(this.picked());
+    if (m.has(r.uid)) m.delete(r.uid);
+    else if (m.size >= MAX_PICKED) { this.ui.toast('You can pick up to ' + MAX_PICKED + ' customers per email.', 'info'); return; }
+    else m.set(r.uid, r.name);
+    this.picked.set(m);
+    this.touch();
+  }
+  pickAllShown(): void {
+    const m = new Map(this.picked());
+    for (const r of this.pickerRows()) { if (m.size >= MAX_PICKED) break; m.set(r.uid, r.name); }
+    this.picked.set(m);
+    this.touch();
+  }
+  clearShown(): void {
+    const m = new Map(this.picked());
+    for (const r of this.pickerRows()) m.delete(r.uid);
+    this.picked.set(m);
+    this.touch();
+  }
+  private pickedList(): PickedRecipient[] {
+    return [...this.picked()].map(([uid, name]) => ({ uid, name: name || '' }));
+  }
 
   /** "Sending… 40 of 230 — the rest go out automatically over the next ~50 minutes" (live from the doc). */
   readonly progressText = computed(() => {
@@ -94,6 +179,8 @@ export class NewsletterEditPage {
       this.subject.set(n.subject || '');
       this.preheader.set(n.preheader || '');
       this.blocks.set(clone(n.blocks || []));
+      this.audience.set(n.audience === 'selected' ? 'selected' : 'subscribers');
+      this.picked.set(new Map((n.pickedRecipients || []).map((p) => [p.uid, p.name || ''] as [string, string])));
       this.dirty.set(false);
       this.ready.set(true);
     });
@@ -119,7 +206,10 @@ export class NewsletterEditPage {
     if (!id || this.locked()) return false;
     this.saving.set(true);
     try {
-      await this.data.saveNewsletter(id, { subject: this.subject(), preheader: this.preheader(), blocks: this.blocks() });
+      await this.data.saveNewsletter(id, {
+        subject: this.subject(), preheader: this.preheader(), blocks: this.blocks(),
+        audience: this.audience(), pickedRecipients: this.pickedList(),
+      });
       this.dirty.set(false);
       if (!quiet) this.ui.toast('Saved', 'ok');
       return true;
@@ -144,14 +234,21 @@ export class NewsletterEditPage {
 
   async sendAll(): Promise<void> {
     const id = this.id();
-    const n = this.subscriberCount();
+    const n = this.audienceCount();
+    const chosen = this.audience() === 'selected';
     if (!id || this.locked()) return;
     if (!this.valid()) return;
-    if (n === 0) { this.ui.toast('No subscribers yet — customers opt in at sign-up or checkout.', 'info'); return; }
+    if (n === 0) {
+      this.ui.toast(chosen ? 'Pick at least one customer first.' : 'No subscribers yet — customers opt in at sign-up or checkout.', 'info');
+      if (chosen) this.openPicker();
+      return;
+    }
     const ok = await this.ui.confirm({
-      title: 'Send to ' + n + ' subscriber' + (n === 1 ? '' : 's') + '?',
-      message: '“' + this.subject() + '” goes out now to ' + n + ' customer' + (n === 1 ? '' : 's') +
-        ' who said yes to news. Each email has its own unsubscribe link. This can’t be undone.',
+      title: 'Send to ' + this.audienceLabel() + '?',
+      message: '“' + this.subject() + '” goes out now to ' + (chosen
+        ? 'the ' + n + ' customer' + (n === 1 ? '' : 's') + ' you picked, at the email on their account'
+        : n + ' customer' + (n === 1 ? '' : 's') + ' who said yes to news') +
+        '. Each email has its own unsubscribe link. This can’t be undone.',
       confirmLabel: 'Send to ' + n,
       danger: true,
     });
@@ -182,10 +279,11 @@ export class NewsletterEditPage {
     const at = new Date(this.scheduleAt()).getTime();
     if (!id || !Number.isFinite(at)) { this.ui.toast('Pick a date and time.', 'err'); return; }
     if (at < Date.now() + 5 * 60 * 1000) { this.ui.toast('Pick a time at least 5 minutes from now.', 'err'); return; }
-    if (this.subscriberCount() === 0) { this.ui.toast('No subscribers yet.', 'info'); return; }
+    if (this.audienceCount() === 0) { this.ui.toast(this.audience() === 'selected' ? 'Pick at least one customer first.' : 'No subscribers yet.', 'info'); return; }
     try {
       await this.data.saveNewsletter(id, {
         subject: this.subject(), preheader: this.preheader(), blocks: this.blocks(), status: 'scheduled', scheduledAt: at,
+        audience: this.audience(), pickedRecipients: this.pickedList(),
       });
       this.dirty.set(false);
       this.scheduling.set(false);
@@ -210,6 +308,7 @@ export class NewsletterEditPage {
     try {
       const id = await this.data.createNewsletter({
         subject: this.subject() + ' (copy)', preheader: this.preheader(), blocks: clone(this.blocks()),
+        audience: this.audience(), pickedRecipients: this.pickedList(),
       });
       this.seededId = '';
       await this.router.navigate(['/emails/newsletters', id]);

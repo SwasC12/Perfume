@@ -239,6 +239,8 @@ export interface Order {
   total: number;
   status: OrderStatus;
   stage?: FulfilStage;
+  /** When the "order packed" email went out (sent once per order). */
+  packedEmailAt?: number | null;
   channel?: 'online' | 'pos';
   paymentMethod?: string; // cash | card | eft | yoco
   courier?: string;

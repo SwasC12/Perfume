@@ -451,4 +451,8 @@ export class ShopAdminService {
   async setOrderStage(id: string, stage: string): Promise<void> {
     await updateDoc(doc(getDb(), 'orders', id), { stage, updatedAt: Date.now() });
   }
+
+  async markPackedEmailSent(id: string): Promise<void> {
+    await updateDoc(doc(getDb(), 'orders', id), { packedEmailAt: Date.now() });
+  }
 }

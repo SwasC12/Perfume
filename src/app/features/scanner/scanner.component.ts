@@ -7,6 +7,8 @@ import {
 import { FormsModule } from '@angular/forms';
 import QRCode from 'qrcode';
 import { ShopAdminService } from '../../shop-admin.service';
+import { EmailService } from '../../email.service';
+import { notifyPacked } from '../orders/order-status';
 import { SoundManager } from '../../sound/sound-manager';
 import { Order, Product, ProductSizeKey, PRODUCT_SIZE_LABELS, sizeOptions } from '../../models';
 import { IconComponent } from '../../icon.component';
@@ -108,6 +110,7 @@ const MODES: { key: ScanMode; label: string; hint: string }[] = [
 })
 export class ScannerComponent implements AfterViewInit, OnDestroy {
   private shop = inject(ShopAdminService);
+  private email = inject(EmailService);
   private zone = inject(NgZone);
 
   readonly purpose = input<ScanPurpose>('tab');
@@ -573,6 +576,7 @@ export class ScannerComponent implements AfterViewInit, OnDestroy {
     this.busy.set(true);
     try {
       await this.shop.setOrderStage(o.id, 'packaged');
+      void notifyPacked(this.shop, this.email, o);
       this.result.set({ kind: 'ok', code: '', at: Date.now(), title: o.reference + ' packed', sub: 'Stage set to packaged. Scan the next slip.' });
       SoundManager.feedback('orderDispatched');
       this.packOrder.set(null);

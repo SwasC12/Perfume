@@ -1,5 +1,5 @@
 // GENERATED COPY — do not edit. Source: kf-publicsite/shared/email/render.ts (npm run sync-email)
-// email-hash: 2b6b07727c41dc0a
+// email-hash: d9e6ee5f9b2bbec2
 /*
  * Kauā email renderer — ONE source of truth for every email the shop sends.
  *
@@ -115,7 +115,7 @@ export interface RenderedEmail {
 export type Vars = { [key: string]: unknown };
 
 export type TemplateKey =
-  | 'order-receipt' | 'status-paid' | 'status-shipped' | 'status-delivered'
+  | 'order-receipt' | 'status-paid' | 'status-packed' | 'status-shipped' | 'status-delivered'
   | 'restock' | 'welcome' | 'password-reset' | 'admin-new-order' | 'admin-alert';
 
 export interface TemplateInfo {
@@ -219,6 +219,9 @@ export const TEMPLATES: TemplateInfo[] = [
     variables: ORDER_VARS.concat(COMMON_VARS) },
   { key: 'status-paid', title: 'Payment received', group: 'Orders',
     when: 'When you mark an order paid in the app.',
+    variables: ORDER_VARS.concat(TRACK_VARS, COMMON_VARS) },
+  { key: 'status-packed', title: 'Order packed', group: 'Orders',
+    when: 'When an order is set to the Packaged stage (order page or scanner). Sent once per order.',
     variables: ORDER_VARS.concat(TRACK_VARS, COMMON_VARS) },
   { key: 'status-shipped', title: 'Order shipped', group: 'Orders',
     when: 'When you mark an order fulfilled / shipped or add a waybill.',
@@ -627,6 +630,16 @@ export function defaultTemplate(key: string): EmailTemplate | null {
         B('text', { text: "Thanks, {{customer.name}} — we've received your payment for order **{{order.reference}}** ({{order.total}}). We're getting it ready and will let you know when it's on its way." }),
         TRACK_BOX(),
         TRACK_BTN('Track order'),
+      ]);
+    case 'status-packed': return t('Your order {{order.reference}} has been packed',
+      'Packed and awaiting collection by our courier.', [
+        B('heading', { text: 'Your order is packed and ready' }),
+        B('text', { text: 'Hi {{customer.firstName}},' }),
+        B('text', { text: 'Your order **{{order.reference}}** has been packed and is now awaiting collection by our courier.' }),
+        B('items'),
+        B('text', { text: "**What happens next?** As soon as the courier collects your parcel, we'll send you a dispatch confirmation with your tracking number, so you can follow its progress all the way to your door." }),
+        B('text', { text: 'Thank you for shopping with Kauā Fragrances. If you have any questions, simply reply to this email and we will be happy to help.' }),
+        TRACK_BTN('View order status'),
       ]);
     case 'status-shipped': return t('Your order {{order.reference}} is on its way',
       'Order {{order.reference}} has been dispatched.', [

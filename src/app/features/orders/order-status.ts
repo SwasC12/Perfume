@@ -44,3 +44,15 @@ export async function applyOrderStatus(shop: ShopAdminService, email: EmailServi
   if (status === 'shipped') email.shipping(o);
   else if (status === 'paid' || status === 'fulfilled' || status === 'delivered') email.status(o, status);
 }
+
+/**
+ * Order set to "packaged": email the customer once that it is packed and waiting for the courier.
+ * Only online orders that are paid (not POS sales, cancelled or already shipped ones). Never throws.
+ */
+export async function notifyPacked(shop: ShopAdminService, email: EmailService, o: Order): Promise<void> {
+  if (o.packedEmailAt || o.channel === 'pos' || !o.customer?.email) return;
+  if (o.status !== 'paid' && o.status !== 'fulfilled') return;
+  try {
+    if (await email.packed(o)) await shop.markPackedEmailSent(o.id);
+  } catch { /* the stage change itself already succeeded */ }
+}

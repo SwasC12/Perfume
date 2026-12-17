@@ -24,7 +24,7 @@
           @case ('sent') { Sent {{ nl()!.sentAt | date: 'd MMM y, HH:mm' }} }
           @case ('sending') { {{ progressText() }} }
           @case ('scheduled') { Goes out {{ nl()!.scheduledAt | date: 'EEE d MMM, HH:mm' }} (within 10 minutes) }
-          @default { {{ subscriberCount() }} subscriber{{ subscriberCount() === 1 ? '' : 's' }} will get it }
+          @default { {{ audienceLabel() }} will get it }
         }
       </p>
     </div>
@@ -39,7 +39,7 @@
   @if (nl()!.status === 'sent' || nl()!.stats) {
     <section class="card card-pad stack-sm">
       <div class="stats">
-        <div class="card stat"><span class="stat-label">Subscribers</span><span class="stat-value num">{{ nl()!.recipients ?? 0 }}</span></div>
+        <div class="card stat"><span class="stat-label">Recipients</span><span class="stat-value num">{{ nl()!.recipients ?? 0 }}</span></div>
         <div class="card stat"><span class="stat-label">Sent</span><span class="stat-value num">{{ nl()!.stats?.sent ?? 0 }}</span></div>
         <div class="card stat"><span class="stat-label">Failed</span><span class="stat-value num" [class.text-danger]="!!nl()!.stats?.failed">{{ nl()!.stats?.failed ?? 0 }}</span></div>
       </div>
@@ -52,6 +52,29 @@
       @if (nl()!.status === 'draft' && nl()!.sendNote) { <div class="notice warn">{{ nl()!.sendNote }}</div> }
     </section>
   }
+
+  <section class="card card-pad stack-sm">
+    <div class="row between wrap">
+      <h2 class="section-title mt-0">Send to</h2>
+      @if (audience() === 'selected') {
+        <button type="button" class="btn btn-sm" (click)="openPicker()">
+          <app-icon name="users" [size]="15" /> {{ locked() ? 'View' : 'Choose' }} customers ({{ picked().size }})
+        </button>
+      }
+    </div>
+    <div class="seg block" aria-label="Who gets this email">
+      <button type="button" [class.on]="audience() === 'subscribers'" [disabled]="locked()" (click)="setAudience('subscribers')">All subscribers ({{ subscriberCount() }})</button>
+      <button type="button" [class.on]="audience() === 'selected'" [disabled]="locked()" (click)="setAudience('selected')">Chosen customers</button>
+    </div>
+    @if (audience() === 'selected') {
+      <p class="tiny muted">Goes only to the customers you pick, at the email on their account. Use it for one-off notes, apologies or offers for a few people.</p>
+      @if (pickedNotOptedIn() > 0 && !locked()) {
+        <div class="notice warn">{{ pickedNotOptedIn() }} of them didn't opt in to news. That's fine for news about their order or account, but don't send them marketing (POPIA).</div>
+      }
+    } @else {
+      <p class="tiny muted">Everyone who said yes to news at sign-up or checkout and has a verified email.</p>
+    }
+  </section>
 
   <div class="seg block ed-tabs" aria-label="Editor or preview">
     <button type="button" [class.on]="tab() === 'edit'" (click)="tab.set('edit')">{{ locked() ? 'Content' : 'Edit' }}</button>
@@ -120,9 +143,9 @@
       @if (nl()!.status !== 'scheduled') {
         <button type="button" class="btn" (click)="openSchedule()"><app-icon name="calendar" [size]="16" /> <span class="hide-phone">Schedule</span></button>
       }
-      <button type="button" class="btn btn-primary" (click)="sendAll()" [disabled]="sending() || subscriberCount() === 0">
+      <button type="button" class="btn btn-primary" (click)="sendAll()" [disabled]="sending() || audienceCount() === 0">
         @if (sending()) { <kf-loader [size]="18" inline /> }
-        Send to {{ subscriberCount() }}
+        Send to {{ audienceCount() }}
       </button>
     </div>
   }
@@ -130,7 +153,7 @@
 }
 
 @if (scheduling()) {
-  <kf-sheet title="Schedule newsletter" [subtitle]="'Goes to the ' + subscriberCount() + ' subscribers at that time (checked every 10 minutes).'" (closed)="scheduling.set(false)">
+  <kf-sheet title="Schedule newsletter" [subtitle]="'Goes to the ' + audienceLabel() + ' at that time (checked every 10 minutes).'" (closed)="scheduling.set(false)">
     <div class="form">
       <div class="field">
         <label for="nl-at">Send at</label>
@@ -141,6 +164,46 @@
     <ng-container sheet-actions>
       <button type="button" class="btn" (click)="scheduling.set(false)">Cancel</button>
       <button type="button" class="btn btn-primary" (click)="schedule()">Schedule</button>
+    </ng-container>
+  </kf-sheet>
+}
+
+@if (pickerOpen()) {
+  <kf-sheet title="Choose customers" [subtitle]="picked().size + ' picked' + (picked().size >= maxPicked ? ' (maximum)' : '')" (closed)="pickerOpen.set(false)">
+    <div class="form stack-sm">
+      <input type="search" placeholder="Search name or email" [value]="pickerQuery()" (input)="pickerQuery.set($any($event.target).value)" aria-label="Search customers" />
+      <div class="chips">
+        <button type="button" class="chip" [class.on]="pickerFilter() === 'all'" (click)="pickerFilter.set('all')">All ({{ customerRows().length }})</button>
+        <button type="button" class="chip" [class.on]="pickerFilter() === 'subscribed'" (click)="pickerFilter.set('subscribed')">Subscribed</button>
+        <button type="button" class="chip" [class.on]="pickerFilter() === 'buyers'" (click)="pickerFilter.set('buyers')">Have ordered</button>
+        <button type="button" class="chip" [class.on]="pickerFilter() === 'picked'" (click)="pickerFilter.set('picked')">Picked ({{ picked().size }})</button>
+      </div>
+      @if (!locked()) {
+        <div class="row">
+          <button type="button" class="btn btn-ghost btn-sm" (click)="pickAllShown()" [disabled]="!pickerRows().length">Pick all shown</button>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="clearShown()" [disabled]="!pickerRows().length">Clear shown</button>
+        </div>
+      }
+      <div class="pick-list">
+        @for (r of pickerRows(); track r.uid) {
+          <label class="pick-row" [class.on]="isPicked(r.uid)">
+            <input type="checkbox" [checked]="isPicked(r.uid)" [disabled]="locked()" (change)="togglePick(r)" />
+            <span class="pick-main">
+              <span class="pick-name ellipsis">{{ r.name || r.email }}</span>
+              <span class="tiny muted ellipsis">{{ r.email }}</span>
+            </span>
+            <span class="pick-tags">
+              @if (r.orders) { <span class="pill">{{ r.orders }} order{{ r.orders === 1 ? '' : 's' }}</span> }
+              @if (r.nl === 'yes') { <span class="pill ok">news</span> } @else if (r.nl === 'out') { <span class="pill warn">unsubscribed</span> }
+            </span>
+          </label>
+        } @empty {
+          <p class="small muted">No customers match.</p>
+        }
+      </div>
+    </div>
+    <ng-container sheet-actions>
+      <button type="button" class="btn btn-primary" (click)="pickerOpen.set(false)">Done</button>
     </ng-container>
   </kf-sheet>
 }

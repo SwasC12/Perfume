@@ -31,7 +31,7 @@ export class EmailService {
   }
 
   /** Notify the customer their order is paid / on its way. Fire-and-forget. */
-  status(order: Order, status: Extract<OrderStatus, 'paid' | 'fulfilled' | 'shipped' | 'delivered'>): void {
+  status(order: Order, status: Extract<OrderStatus, 'paid' | 'fulfilled' | 'shipped' | 'delivered'> | 'packaged'): void {
     if (!order.customer?.email) return;
     void this.sendStatus(order, status);
   }
@@ -42,10 +42,10 @@ export class EmailService {
     void this.sendStatus(order, 'shipped');
   }
 
-  private async sendStatus(order: Order, status: Extract<OrderStatus, 'paid' | 'fulfilled' | 'shipped' | 'delivered'>): Promise<void> {
+  private async sendStatus(order: Order, status: Extract<OrderStatus, 'paid' | 'fulfilled' | 'shipped' | 'delivered'> | 'packaged'): Promise<boolean> {
     try {
       const headers = await this.headers();
-      await fetch(ENDPOINT, {
+      const res = await fetch(ENDPOINT, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -60,8 +60,15 @@ export class EmailService {
           trackingUrl: order.trackingUrl || '',
         }),
       });
+      return res.ok;
     } catch {
-      /* ignore */
+      return false;
     }
+  }
+
+  /** "Your order has been packed": awaits the send so the caller can record it. */
+  packed(order: Order): Promise<boolean> {
+    if (!order.customer?.email) return Promise.resolve(false);
+    return this.sendStatus(order, 'packaged');
   }
 }

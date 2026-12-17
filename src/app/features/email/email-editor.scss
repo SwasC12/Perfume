@@ -20,3 +20,13 @@
 .stats { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stats .stat-value { font-size: 20px; }
 .page-title .pill { flex: none; }
+
+/* Customer picker (newsletter "Chosen customers") */
+.pick-list { display: flex; flex-direction: column; max-height: 55vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); }
+.pick-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; min-height: 52px; }
+.pick-row:last-child { border-bottom: 0; }
+.pick-row.on { background: var(--surface-2, rgba(0, 0, 0, 0.03)); }
+.pick-row input { flex: none; width: 20px; height: 20px; }
+.pick-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.pick-name { font-weight: 600; }
+.pick-tags { display: flex; gap: 4px; flex: none; }
